@@ -55,7 +55,7 @@ export async function transcribeAudio(audioFilePath) {
 export async function generateAudioResponse(text) {
     try {
         const results = await googleTTS.getAllAudioBase64(text, {
-            lang: 'pt-BR',
+            lang: 'pt',
             slow: false,
             host: 'https://translate.google.com',
             timeout: 10000,
