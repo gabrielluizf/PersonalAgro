@@ -5,6 +5,8 @@ import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse } from './ai.js';
 
+const userSessions = new Map();
+
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
     const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys');
@@ -100,7 +102,29 @@ export async function connectToWhatsApp() {
             }
 
             console.log('Gerando resposta com IA...');
-            const aiResponse = await generateAgroResponse(textContext, check.planType || 'low_ticket');
+
+            // Gerencia o histórico do usuário na sessão
+            if (!userSessions.has(whatsappNumber)) {
+                userSessions.set(whatsappNumber, []);
+            }
+            const history = userSessions.get(whatsappNumber);
+            
+            // Adiciona a mensagem atual ao histórico
+            history.push({ role: 'user', content: textContext });
+            
+            // Mantém apenas as últimas 10 mensagens para economizar tokens
+            if (history.length > 10) {
+                history.shift();
+            }
+
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket');
+            
+            // Adiciona a resposta do bot ao histórico
+            history.push({ role: 'assistant', content: aiResponse });
+            
+            if (history.length > 10) {
+                history.shift();
+            }
             
             if (msgType === 'audioMessage') {
                 console.log('Gerando áudio de resposta...');

@@ -9,3 +9,8 @@
 - Refatoração do System Prompt: regras estritas para concisão extrema (máx 2-3 frases), espelhamento de tom, um passo por vez, e evitar vendas forçadas de Premium para clientes Low Ticket.
 - Implementação de TTS via google-tts-api: Respostas baseadas em áudio agora retornam áudio em PTT (Voice Note) para uma experiência de usuário muito mais orgânica e camponesa.
 - Bugfix na API de TTS: Código de idioma ajustado de `pt-BR` para `pt` para evitar erros na geração do áudio.
+
+## Implementação de Memória de Curto Prazo e Ajuste de Prompt Resolutivo
+- Adição de `userSessions` no `whatsapp.js` usando `Map()` para armazenar o histórico de mensagens por número.
+- O histórico é repassado na chamada da IA (`generateAgroResponse`) para dar contexto da conversa.
+- System Prompt alterado para focar em ser resolutivo: a IA agora sugere princípios ativos ou nomes comerciais de produtos, interrompendo o loop infinito de perguntas de diagnóstico caso já possua os dados.
