@@ -4,7 +4,7 @@ import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
 import { searchMercadoLivre } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
-import { salvarCultura } from './database.js';
+import { salvarCulturaEVariedade } from './database.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 dotenv.config();
@@ -31,7 +31,7 @@ export async function orchestratorAgent(userMessage) {
     }
 }
 
-export function bananaAgent(messageHistory, userPlan, userCrop) {
+export function bananaAgent(messageHistory, userPlan, userCrop, userVariety) {
     let knowledgeBase = '';
     let moonKnowledge = '';
     try {
@@ -98,7 +98,7 @@ REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS come
     ];
 }
 
-export async function generateAgroResponse(messageHistory, userPlan, userCrop, whatsappNumber) {
+export async function generateAgroResponse(messageHistory, userPlan, userCrop, userVariety, whatsappNumber) {
     try {
         // Obter a última mensagem do usuário para o orquestrador
         const lastUserMessage = messageHistory.slice().reverse().find(m => m.role === 'user')?.content || "";
@@ -108,7 +108,7 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, w
         
         let messages;
         if (route.includes('BANANA')) {
-            messages = bananaAgent(messageHistory, userPlan, userCrop);
+            messages = bananaAgent(messageHistory, userPlan, userCrop, userVariety);
         } else {
             messages = generalAgent(messageHistory, userPlan, userCrop);
         }
@@ -151,8 +151,8 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, w
             {
                 type: 'function',
                 function: {
-                    name: 'memorizar_cultura',
-                    description: 'Salva a cultura que o usuário quer plantar ou cuidar no banco de dados para memória de longo prazo.',
+                    name: 'memorizar_perfil_plantio',
+                    description: 'Salva a cultura e a variedade que o usuário quer plantar no banco de dados para memória de longo prazo.',
                     parameters: {
                         type: 'object',
                         properties: {
@@ -163,6 +163,10 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, w
                             cultura: {
                                 type: 'string',
                                 description: "A cultura que o usuário está plantando (ex: 'banana', 'milho', 'tomate')."
+                            },
+                            variedade: {
+                                type: 'string',
+                                description: "A variedade específica da cultura, se dita pelo usuário (ex: 'prata', 'nanica', 'maçã', 'da terra'). Pode ser vazio se não informada."
                             }
                         },
                         required: ['whatsapp_number', 'cultura']
@@ -211,17 +215,16 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, w
                         tool_call_id: toolCall.id,
                         content: JSON.stringify(weatherResults)
                     });
-                } else if (toolCall.function.name === 'memorizar_cultura') {
+                } else if (toolCall.function.name === 'memorizar_perfil_plantio') {
                     const args = JSON.parse(toolCall.function.arguments);
-                    console.log(`Memorizando cultura: ${args.cultura} para o número ${whatsappNumber}`);
+                    console.log(`Memorizando cultura: ${args.cultura}, variedade: ${args.variedade || 'não informada'} para o número ${whatsappNumber}`);
                     
-                    // Sobrescreve o whatsapp_number do argumento com a variável de escopo por segurança
-                    await salvarCultura(whatsappNumber, args.cultura);
+                    await salvarCulturaEVariedade(whatsappNumber, args.cultura, args.variedade);
                     
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: JSON.stringify({ status: "Cultura memorizada com sucesso no banco de dados do usuário." })
+                        content: JSON.stringify({ status: "Cultura e variedade memorizadas com sucesso no banco de dados do usuário." })
                     });
                 }
             }

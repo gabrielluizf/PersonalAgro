@@ -15,7 +15,7 @@ export async function checkMessageLimit(whatsappNumber) {
       // Fallback (Bypass) de testes: Se a tabela não existir, libera acesso automático como Premium
       if (error.code === 'PGRST205') {
         console.log("⚠️ AVISO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (Acesso Premium Liberado).");
-        return { allowed: true, planType: 'premium', selectedCrop: 'indefinido' };
+        return { allowed: true, planType: 'premium', selectedCrop: 'indefinido', userVariety: 'indefinido' };
       }
       
       return { allowed: false, reply: "🌾 Opa! Tivemos um problema no sistema. Tente novamente mais tarde." };
@@ -64,7 +64,7 @@ export async function checkMessageLimit(whatsappNumber) {
       return { allowed: true, planType: profile.plan_type, selectedCrop: profile.selected_crop || 'indefinido' };
     }
 
-    return { allowed: true, planType: profile?.plan_type || 'low_ticket', selectedCrop: profile?.selected_crop || 'indefinido' };
+    return { allowed: true, planType: profile?.plan_type || 'low_ticket', selectedCrop: profile?.selected_crop || 'indefinido', userVariety: profile?.crop_variety || 'indefinido' };
 
   } catch (err) {
     console.error('Erro no middleware subscription:', err);

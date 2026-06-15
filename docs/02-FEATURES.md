@@ -10,3 +10,4 @@
 - **Visão Computacional - Gemini 1.5 Flash (Concluído):** Integração com o modelo multimodal do Google para leitura e diagnóstico técnico de imagens enviadas pelo WhatsApp, com tradução do laudo fitopatológico para o linguajar caipira do agente.
 - **RAG Lunar e Tool de Clima (Concluído):** Criação de base de conhecimento sobre fases da lua e integração com a API wttr.in para recomendações precisas de plantio casadas com a probabilidade de chuva local, garantindo zero alucinações de cidade.
 - **Memória de Longo Prazo (Concluído):** Implementação de Anamnese Agronômica com atualização do Supabase via Function Calling, permitindo ao bot lembrar a cultura focada de cada usuário e humanizar a venda de upsell (anti-robótico).
+- **Suporte a Variedades e Cultivares (Concluído):** Integração com dados específicos da Embrapa para Prata, Nanica, Maçã e da Terra. A IA interroga a variedade antes de dar dicas, ajustando tratos culturais e salvando o perfil no banco.

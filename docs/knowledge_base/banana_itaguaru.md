@@ -54,3 +54,10 @@ Este relatório foi gerado com base nas publicações oficiais, Sistemas de Prod
 - **Mangará:** O "coração" da banana (deve ser cortado deixando a última bananinha).
 - **Engordar o cacho:** Encher os frutos com potássio.
 - **Tombamento:** Quando a bananeira cai pelo vento.
+
+## 8. Variedades e Cultivares de Banana (Dossiê de Espaçamento e Doenças)
+- **Tipo Prata (Semi-alto/Alto):** Espaçamento de 3,0 x 2,0 m a 4,0 x 3,0 m. A variedade "Prata Anã" e "Pacovan" são muito suscetíveis à Sigatoka. A Embrapa recomenda fortemente a **BRS Platina** (resistente ao Mal-do-Panamá) e **BRS Vitória/Pacovan Ken** (resistentes a ambas as Sigatokas).
+- **Tipo Nanica (Baixo/Médio):** Espaçamento mais apertado, de 2,0 x 2,0 m a 2,5 x 2,5 m. A "Grande Naine" e "Nanicão" são clássicas, mas a **BRS Vitória** ganha por resistir à Sigatoka-negra.
+- **Tipo Maçã (Semi-alto):** Espaçamento de 3,0 x 2,0 m a 3,0 x 2,5 m. A Maçã clássica é a maior vítima do Mal-do-Panamá (morre muito fácil). A Embrapa exige a troca pela **BRS Princesa** ou **BRS Tropical**, que são imunes/tolerantes.
+- **Tipo Terra (Alto):** Plantas muito grandes. Espaçamento de 3,0 x 3,0 m a 4,0 x 3,0 m. Para facilitar manejo, existe a **BRS Terra-Anã (Terrinha)** que permite adensar mais o plantio.
+*DICA GERAL:* Fileiras duplas (ex: 4x2x2) facilitam jogar trator pra roçar e aplicar adubo foliar.
