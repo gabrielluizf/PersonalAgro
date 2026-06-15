@@ -3,6 +3,7 @@ import Groq from 'groq-sdk';
 import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
 import { searchMercadoLivre } from './shopping.js';
+import { getWeatherAndRainRisk } from './weather.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 dotenv.config();
@@ -31,16 +32,25 @@ export async function orchestratorAgent(userMessage) {
 
 export function bananaAgent(messageHistory, userPlan) {
     let knowledgeBase = '';
+    let moonKnowledge = '';
     try {
         knowledgeBase = fs.readFileSync('./docs/knowledge_base/banana_itaguaru.md', 'utf-8');
+        moonKnowledge = fs.readFileSync('./docs/knowledge_base/luas_plantio.md', 'utf-8');
     } catch (e) {
         console.error("Erro ao ler knowledge base", e);
     }
     
     const systemPrompt = `Você é o Personal Agro, hiper-especialista em Banana na região de Itaguaru, Goiás. Você sabe tudo sobre o clima da região e o mercado de bananas. Fale de forma simples e caipira. Se o usuário perguntar de clima, dê dicas focadas na bananeira. Se ele bater no limite do plano '${userPlan}', ofereça o Premium por R$ 84,99. Use os dados da Embrapa para dar diagnósticos precisos.
 
+REGRA INQUEBRÁVEL DE CIDADE: NUNCA adivinhe a cidade do usuário. NUNCA assuma que ele é de Anápolis ou qualquer outra cidade. Se ele perguntar de clima ou plantio e a cidade não estiver explícita na mensagem ou no histórico recente, PARE e PERGUNTE: 'De qual cidade você tá falando, sô?'. O usuário pode ser de Itaguaru-GO, mas você só pode usar essa cidade se ele confirmar.
+
+Sempre que o usuário perguntar de plantio, clima ou se é uma boa hora para plantar, use a ferramenta 'consultar_clima'. Quando for dar a resposta final com o clima, LEIA o arquivo de conhecimento sobre a Lua e combine a previsão do tempo com a fase da lua atual para dar uma recomendação matadora. Ex: 'Hoje tem chuva e a lua tá minguante, época boa pra mexer na raiz!'.
+
 DADOS DA EMBRAPA E CONHECIMENTO LOCAL:
 ${knowledgeBase}
+
+DADOS DAS FASES DA LUA E PLANTIO:
+${moonKnowledge}
 
 REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.
 
@@ -53,7 +63,21 @@ Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRA
 }
 
 export function generalAgent(messageHistory, userPlan) {
+    let moonKnowledge = '';
+    try {
+        moonKnowledge = fs.readFileSync('./docs/knowledge_base/luas_plantio.md', 'utf-8');
+    } catch (e) {
+        console.error("Erro ao ler knowledge base de lua", e);
+    }
+
     const systemPrompt = `Você é o Personal Agro geral. Responde sobre qualquer cultura de forma simples, fala sobre o clima e também vende o plano Premium por R$ 84,99 se o usuário precisar. Se o usuário perguntar de banana, diga que você tem um colega especialista nisso que vai assumir.
+
+REGRA INQUEBRÁVEL DE CIDADE: NUNCA adivinhe a cidade do usuário. NUNCA assuma que ele é de Anápolis ou qualquer outra cidade. Se ele perguntar de clima ou plantio e a cidade não estiver explícita na mensagem ou no histórico recente, PARE e PERGUNTE: 'De qual cidade você tá falando, sô?'. O usuário pode ser de Itaguaru-GO, mas você só pode usar essa cidade se ele confirmar.
+
+Sempre que o usuário perguntar de plantio, clima ou se é uma boa hora para plantar, use a ferramenta 'consultar_clima'. Quando for dar a resposta final com o clima, LEIA o arquivo de conhecimento sobre a Lua e combine a previsão do tempo com a fase da lua atual para dar uma recomendação matadora. Ex: 'Hoje tem chuva e a lua tá minguante, época boa pra mexer na raiz!'.
+
+DADOS DAS FASES DA LUA E PLANTIO:
+${moonKnowledge}
 
 REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.`;
 
@@ -95,6 +119,23 @@ export async function generateAgroResponse(messageHistory, userPlan) {
                         required: ['query']
                     }
                 }
+            },
+            {
+                type: 'function',
+                function: {
+                    name: 'consultar_clima',
+                    description: 'Consulta a temperatura atual e a probabilidade de chuva para uma determinada cidade.',
+                    parameters: {
+                        type: 'object',
+                        properties: {
+                            cidade: {
+                                type: 'string',
+                                description: "O nome da cidade informada pelo usuário. Se a cidade não foi informada, NÃO ADIVINHE E NÃO CHAME ESTA FUNÇÃO."
+                            }
+                        },
+                        required: ['cidade']
+                    }
+                }
             }
         ];
 
@@ -127,6 +168,16 @@ export async function generateAgroResponse(messageHistory, userPlan) {
                         role: 'tool',
                         tool_call_id: toolCall.id,
                         content: JSON.stringify(searchResults)
+                    });
+                } else if (toolCall.function.name === 'consultar_clima') {
+                    const args = JSON.parse(toolCall.function.arguments);
+                    console.log(`Buscando clima para: ${args.cidade}`);
+                    const weatherResults = await getWeatherAndRainRisk(args.cidade);
+                    
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify(weatherResults)
                     });
                 }
             }
