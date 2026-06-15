@@ -3,7 +3,7 @@ import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
-import { generateAgroResponse, transcribeAudio } from './ai.js';
+import { generateAgroResponse, transcribeAudio, generateAudioResponse } from './ai.js';
 
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
@@ -102,7 +102,25 @@ export async function connectToWhatsApp() {
             console.log('Gerando resposta com IA...');
             const aiResponse = await generateAgroResponse(textContext, check.planType || 'low_ticket');
             
-            await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
+            if (msgType === 'audioMessage') {
+                console.log('Gerando áudio de resposta...');
+                const audioFilePath = await generateAudioResponse(aiResponse);
+                if (audioFilePath) {
+                    await sock.sendMessage(sender, { 
+                        audio: { url: audioFilePath }, 
+                        mimetype: 'audio/mp4', 
+                        ptt: true 
+                    }, { quoted: msg });
+                    
+                    // Limpar arquivo temporário de áudio gerado
+                    fs.unlinkSync(audioFilePath);
+                } else {
+                    // Fallback para texto se falhar a geração de áudio
+                    await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
+                }
+            } else {
+                await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
+            }
         }
     });
 }

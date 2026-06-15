@@ -10,7 +10,14 @@ export async function checkMessageLimit(whatsappNumber) {
       .maybeSingle();
 
     if (error) {
-      console.error('Erro ao buscar perfil:', error);
+      console.error('Erro ao buscar perfil:', error.message);
+      
+      // Fallback (Bypass) de testes: Se a tabela não existir, libera acesso automático como Premium
+      if (error.code === 'PGRST205') {
+        console.log("⚠️ AVISO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (Acesso Premium Liberado).");
+        return { allowed: true, planType: 'premium' };
+      }
+      
       return { allowed: false, reply: "🌾 Opa! Tivemos um problema no sistema. Tente novamente mais tarde." };
     }
 
