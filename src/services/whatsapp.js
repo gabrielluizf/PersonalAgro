@@ -64,13 +64,32 @@ export async function connectToWhatsApp() {
             await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
         } else {
             // Permitido: repassa para a IA
-            let msgType = Object.keys(msg.message)[0];
+            // Extrai a mensagem real (lidando com ephemeral, viewOnce e contextInfo)
+            let messageContent = msg.message;
+            if (messageContent?.ephemeralMessage) {
+                messageContent = messageContent.ephemeralMessage.message;
+            }
+            if (messageContent?.viewOnceMessage) {
+                messageContent = messageContent.viewOnceMessage.message;
+            }
+            if (messageContent?.viewOnceMessageV2) {
+                messageContent = messageContent.viewOnceMessageV2.message;
+            }
+            if (messageContent?.documentWithCaptionMessage) {
+                messageContent = messageContent.documentWithCaptionMessage.message;
+            }
+
+            let msgType = Object.keys(messageContent)[0];
+            if (msgType === 'senderKeyDistributionMessage' || msgType === 'messageContextInfo') {
+                msgType = Object.keys(messageContent)[1] || msgType;
+            }
+
             let textContext = '';
             
             if (msgType === 'conversation') {
-                textContext = msg.message.conversation;
+                textContext = messageContent.conversation;
             } else if (msgType === 'extendedTextMessage') {
-                textContext = msg.message.extendedTextMessage.text;
+                textContext = messageContent.extendedTextMessage.text;
             } else if (msgType === 'imageMessage') {
                 console.log('Baixando imagem para análise...');
                 const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
@@ -78,8 +97,8 @@ export async function connectToWhatsApp() {
                     reuploadRequest: sock.updateMediaMessage 
                 });
                 
-                const mimeType = msg.message.imageMessage.mimetype;
-                const caption = msg.message.imageMessage.caption || '';
+                const mimeType = messageContent.imageMessage.mimetype;
+                const caption = messageContent.imageMessage.caption || '';
                 
                 console.log('Analisando imagem com Gemini Flash...');
                 const diag = await analyzeCropImage(buffer, mimeType, caption);
