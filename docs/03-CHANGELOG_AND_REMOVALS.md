@@ -18,3 +18,7 @@
 ## Assistente de Compras com Function Calling
 - Adição do serviço `shopping.js` com a busca na API pública do Mercado Livre.
 - Refatoração da IA (`ai.js`) utilizando Function Calling (Tool Use) para o Groq Llama 3.3. O modelo agora aciona a ferramenta `buscar_produto_real` automaticamente para evitar alucinação de links e retornar URLs e preços verídicos para o produtor.
+
+## Refinamento Prático (Zero Tecniquês)
+- Refatoração do System Prompt: A IA foi instruída rigidamente a abandonar o jargão científico em latim e utilizar nomes comerciais/populares de prateleira ("Óleo de Neem", "Calda Bordalesa").
+- Ajuste na Tool de Compras: O LLM agora passa termos simplificados na busca (ex: "armadilha amarela insetos"), imitando como os vendedores anunciam no Mercado Livre, garantindo um índice de conversão muito maior.
