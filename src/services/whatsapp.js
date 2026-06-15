@@ -1,6 +1,9 @@
-import makeWASocket, { useMultiFileAuthState } from '@whiskeysockets/baileys';
+import fs from 'fs';
+import path from 'path';
+import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
+import { generateAgroResponse, transcribeAudio } from './ai.js';
 
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
@@ -58,7 +61,7 @@ export async function connectToWhatsApp() {
             // Bloqueado: responde com o texto vendedor
             await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
         } else {
-            // Permitido: loga a mensagem para enviar à IA posteriormente
+            // Permitido: repassa para a IA
             let msgType = Object.keys(msg.message)[0];
             let textContext = '';
             
@@ -66,11 +69,40 @@ export async function connectToWhatsApp() {
                 textContext = msg.message.conversation;
             } else if (msgType === 'extendedTextMessage') {
                 textContext = msg.message.extendedTextMessage.text;
+            } else if (msgType === 'audioMessage') {
+                console.log('Baixando áudio para transcrição...');
+                const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
+                    logger: console, 
+                    reuploadRequest: sock.updateMediaMessage 
+                });
+                
+                const tmpDir = path.resolve('.tmp');
+                if (!fs.existsSync(tmpDir)) {
+                    fs.mkdirSync(tmpDir);
+                }
+                
+                const audioFilePath = path.join(tmpDir, `audio_${whatsappNumber}.ogg`);
+                fs.writeFileSync(audioFilePath, buffer);
+                
+                console.log('Transcrevendo áudio...');
+                textContext = await transcribeAudio(audioFilePath);
+                
+                // Limpa o arquivo temporário
+                fs.unlinkSync(audioFilePath);
+                
+                if (!textContext) {
+                    await sock.sendMessage(sender, { text: "🌾 Desculpe, não consegui entender o áudio. Pode mandar por escrito?" }, { quoted: msg });
+                    return;
+                }
+                console.log(`Áudio transcrito: "${textContext}"`);
             } else {
-                textContext = `[Mensagem tipo: ${msgType}]`;
+                return; // Ignora outros tipos
             }
 
-            console.log(`✅ Mensagem liberada para a IA: ${textContext}`);
+            console.log('Gerando resposta com IA...');
+            const aiResponse = await generateAgroResponse(textContext, check.planType || 'low_ticket');
+            
+            await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
         }
     });
 }

@@ -9,5 +9,6 @@
 
 ## Próximas Fases
 - [x] Integração Baileys (Conexão com o WhatsApp)
+- [x] Integração Groq (Llama 3 e Whisper)
 - [ ] RAG Embrapa (Integração de base de conhecimento agrícola)
 - [ ] Agent Routing (Roteamento de agentes com IA)

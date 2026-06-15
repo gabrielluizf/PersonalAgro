@@ -36,7 +36,7 @@ export async function checkMessageLimit(whatsappNumber) {
         .update({ messages_used: profile.messages_used + 1 })
         .eq('whatsapp_number', whatsappNumber);
         
-      return { allowed: true };
+      return { allowed: true, planType: profile.plan_type };
     }
 
     // B) Se for low_ticket, checa o limite numérico
@@ -54,10 +54,10 @@ export async function checkMessageLimit(whatsappNumber) {
         .update({ messages_used: profile.messages_used + 1 })
         .eq('whatsapp_number', whatsappNumber);
 
-      return { allowed: true };
+      return { allowed: true, planType: profile.plan_type };
     }
 
-    return { allowed: true };
+    return { allowed: true, planType: profile?.plan_type || 'low_ticket' };
 
   } catch (err) {
     console.error('Erro no middleware subscription:', err);
