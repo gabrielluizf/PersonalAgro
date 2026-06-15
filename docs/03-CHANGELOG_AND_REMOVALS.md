@@ -36,3 +36,8 @@
 - O download do buffer de mídia (`whatsapp.js`) foi blindado com um bloco try/catch e logs de tamanho para garantir que imagens não venham vazias, falhando com mais graciosidade caso a API do Baileys engasgue.
 - O prompt do Gemini Vision (`ai.js`) foi refatorado de "diagnóstico técnico e preciso" para "descrição visual assistida e possibilidades", permitindo que o Gemini descreva melhor manchas, furos e cores em vez de se forçar a dar um laudo definitivo imediato (reduzindo "erros de análise").
 - Os Agentes de Conversa agora conseguem ler o erro `[FALHA NA ANÁLISE VISUAL]` e pedir educadamente para o usuário descrever o problema no formato de texto.
+
+## Hotfixes Críticos (Modelo, Prompt e Supabase Cache)
+- Atualizada versão do modelo Gemini de `gemini-1.5-flash` para `gemini-2.5-flash` em `ai.js` resolvendo o erro 404 (modelo descontinuado).
+- Ajuste no prompt de Anamnese: corrigida a instrução literal onde a IA mandava o produtor "falar de um jeito caipira". A IA agora assume a persona caipira e pede gentilmente a descrição sem ofender o usuário.
+- Criação do script `scratch/reload_cache.sql` (`NOTIFY pgrst, reload_schema;`) para atualizar o schema cache do Supabase e resolver o erro PGRST205 (tabela não encontrada).
