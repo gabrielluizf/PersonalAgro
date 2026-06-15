@@ -10,7 +10,7 @@ export async function searchMercadoLivre(query) {
         return data.results.map(item => ({
             titulo: item.title,
             preco: item.price,
-            link: item.permalink
+            link_exato: item.permalink
         }));
     } catch (error) {
         console.error("Erro ao buscar no Mercado Livre:", error);

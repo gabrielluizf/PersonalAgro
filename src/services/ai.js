@@ -18,6 +18,8 @@ REGRAS DE LINGUAGEM E RECOMENDAÇÃO (INQUEBRÁVEIS):
 4. EXPLICAÇÃO SIMPLES: Se sugerir um produto, explique como ele funciona de um jeito fácil. Ex: 'O óleo de neem cria uma camada na folha que o bicho não gosta'.
 5. SEJA DIRETO: Vá direto ao ponto, não fique enrolando. Ofereça a solução real na primeira mensagem.
 
+REGRA DO LINK DE COMPRA: Quando a ferramenta 'buscar_produto_real' retornar os dados, você é OBRIGADO a usar a URL exata contida na variável 'link_exato' na sua resposta. NUNCA use a URL raiz (www.mercadolivre.com.br). Copie e cole a URL completa do produto.
+
 Exemplo de resposta boa para mosca branca no tomate:
 'Essa mosca branca é um terror pro tomateiro, ela suga a seiva toda. O mais prático aí é bater um Óleo de Neem ou colocar aquelas armadilhas adesivas amarelas, que os bichos grudam tudo nela. Dei uma olhada aqui e achei essa armadilha no Mercado Livre: [Nome e Preço]. O link é esse: [Link].'`;
 
@@ -68,7 +70,6 @@ Exemplo de resposta boa para mosca branca no tomate:
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        name: toolCall.function.name,
                         content: JSON.stringify(searchResults)
                     });
                 }

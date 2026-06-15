@@ -22,3 +22,8 @@
 ## Refinamento Prático (Zero Tecniquês)
 - Refatoração do System Prompt: A IA foi instruída rigidamente a abandonar o jargão científico em latim e utilizar nomes comerciais/populares de prateleira ("Óleo de Neem", "Calda Bordalesa").
 - Ajuste na Tool de Compras: O LLM agora passa termos simplificados na busca (ex: "armadilha amarela insetos"), imitando como os vendedores anunciam no Mercado Livre, garantindo um índice de conversão muito maior.
+
+## Correção de Alucinação de URLs
+- `shopping.js`: Retorno mapeado de `link` para `link_exato` extraindo diretamente o `permalink` da API.
+- `ai.js`: System Prompt fortificado com a 'REGRA DO LINK DE COMPRA' para obrigar o LLM a copiar o `link_exato` em vez de inventar a URL raiz do Mercado Livre.
+- Revisão do array de mensagens no Tool Calling garantindo conformidade com a documentação do Llama (remoção do campo `name` na role `tool` para evitar bugs de parsing).
