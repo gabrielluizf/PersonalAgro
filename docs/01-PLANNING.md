@@ -8,6 +8,6 @@
 - [x] Setup de Banco e Middleware
 
 ## Próximas Fases
-- [ ] Integração Baileys (Conexão com o WhatsApp)
+- [x] Integração Baileys (Conexão com o WhatsApp)
 - [ ] RAG Embrapa (Integração de base de conhecimento agrícola)
 - [ ] Agent Routing (Roteamento de agentes com IA)
