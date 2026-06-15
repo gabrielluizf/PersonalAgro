@@ -1,0 +1,1 @@
+Sempre que iniciarmos um novo chat, sua primeira ação DEVE SER ler todos os arquivos da pasta 'docs/'. Nunca comece a codar uma nova feature sem antes consultar o 01-PLANNING.md e o 02-FEATURES.md para entender em que ponto paramos e qual a arquitetura estabelecida.

@@ -1,0 +1,6 @@
+# Features Planejadas
+
+- **Transcrição de áudio:** Utilização do Groq (Whisper) para transcrever mensagens de áudio dos agricultores. *(Status: Planejado)*
+- **Leitura de Imagem:** Utilização do Gemini 1.5 Flash para análise de fotos de plantações/doenças. *(Status: Planejado)*
+- **Uso de API de Clima:** Previsões e alertas climáticos para regiões específicas, como o Cerrado. *(Status: Planejado)*
+- **Integração RAG:** Consultoria baseada em manuais e documentos da Embrapa. *(Status: Planejado)*

@@ -1,0 +1,26 @@
+{
+  "name": "personalagro",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "save": "git add . && git commit -m \"Auto-push: Backup do estado atual do projeto\" && git push origin main"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cauacreis/PersonalAgro.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/cauacreis/PersonalAgro/issues"
+  },
+  "homepage": "https://github.com/cauacreis/PersonalAgro#readme",
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.108.2",
+    "dotenv": "^17.4.2"
+  }
+}
