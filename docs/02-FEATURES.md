@@ -5,3 +5,4 @@
 - **Uso de API de Clima:** Previsões e alertas climáticos para regiões específicas, como o Cerrado. *(Status: Planejado)*
 - **Integração RAG:** Consultoria baseada em manuais e documentos da Embrapa. *(Status: Planejado)*
 - **Integração de Compras - API Mercado Livre (Concluído):** Recomendação de produtos com busca em tempo real via Function Calling e Mercado Livre.
+- **Arquitetura de Roteamento por Cultura (Concluído):** Implementação de um Agente Orquestrador que despacha a conversa para Subagentes Especialistas (ex: Banana de Itaguaru-GO) ou Clínico Geral, integrados com RAG local via web scraping para precisão técnica regionalizada.

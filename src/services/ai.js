@@ -8,20 +8,71 @@ dotenv.config();
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
+export async function orchestratorAgent(userMessage) {
+    const systemPrompt = `Você é o roteador do sistema. Se a mensagem do usuário mencionar banana, bananeira, cacho, pacova, pragas comuns da banana, ou se for uma continuação de uma conversa sobre banana, responda APENAS com 'BANANA'. Para qualquer outra planta, assunto genérico ou apenas um 'bom dia', responda APENAS com 'GERAL'.`;
+    
+    try {
+        const completion = await groq.chat.completions.create({
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userMessage }
+            ],
+            model: 'llama-3.3-70b-versatile',
+            temperature: 0.1,
+        });
+        return completion.choices[0]?.message?.content?.trim().toUpperCase() || 'GERAL';
+    } catch (error) {
+        console.error("Erro no orchestratorAgent:", error);
+        return 'GERAL';
+    }
+}
+
+export function bananaAgent(messageHistory, userPlan) {
+    let knowledgeBase = '';
+    try {
+        knowledgeBase = fs.readFileSync('./docs/knowledge_base/banana_itaguaru.md', 'utf-8');
+    } catch (e) {
+        console.error("Erro ao ler knowledge base", e);
+    }
+    
+    const systemPrompt = `Você é o Personal Agro, hiper-especialista em Banana na região de Itaguaru, Goiás. Você sabe tudo sobre o clima da região e o mercado de bananas. Fale de forma simples e caipira. Se o usuário perguntar de clima, dê dicas focadas na bananeira. Se ele bater no limite do plano '${userPlan}', ofereça o Premium por R$ 84,99. Use os dados da Embrapa para dar diagnósticos precisos.
+
+DADOS DA EMBRAPA E CONHECIMENTO LOCAL:
+${knowledgeBase}
+
+REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.`;
+
+    return [
+        { role: 'system', content: systemPrompt },
+        ...messageHistory
+    ];
+}
+
+export function generalAgent(messageHistory, userPlan) {
+    const systemPrompt = `Você é o Personal Agro geral. Responde sobre qualquer cultura de forma simples, fala sobre o clima e também vende o plano Premium por R$ 84,99 se o usuário precisar. Se o usuário perguntar de banana, diga que você tem um colega especialista nisso que vai assumir.
+
+REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.`;
+
+    return [
+        { role: 'system', content: systemPrompt },
+        ...messageHistory
+    ];
+}
+
 export async function generateAgroResponse(messageHistory, userPlan) {
     try {
-        const systemPrompt = `Você é o Personal Agro, um agrônomo prático, parceiro e experiente que atende pequenos produtores via WhatsApp.
-REGRAS DE LINGUAGEM E RECOMENDAÇÃO (INQUEBRÁVEIS):
-1. ZERO TECNIQUÊS: NUNCA use nomes científicos em latim (ex: Verticillium lecanii) ou jargões complexos sem necessidade. Fale a língua do homem do campo.
-2. NOME DE PRATELEIRA: Quando for recomendar um produto, use o NOME COMERCIAL ou o nome popular (ex: 'Óleo de Neem', 'Calda Bordalesa', 'Armadilha Amarela', 'Boveril'). O produtor compra o que ele conhece.
-3. TRADUZA PARA A BUSCA: Ao acionar a ferramenta 'buscar_produto_real', passe como argumento termos SIMPLES que um vendedor do Mercado Livre usaria no título do anúncio. NUNCA pesquise por princípios ativos complexos ou nomes de fungos em latim.
-4. EXPLICAÇÃO SIMPLES: Se sugerir um produto, explique como ele funciona de um jeito fácil. Ex: 'O óleo de neem cria uma camada na folha que o bicho não gosta'.
-5. SEJA DIRETO: Vá direto ao ponto, não fique enrolando. Ofereça a solução real na primeira mensagem.
-
-REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.
-
-Exemplo de resposta boa para mosca branca no tomate:
-'Essa mosca branca é um terror pro tomateiro, ela suga a seiva toda. O mais prático aí é bater um Óleo de Neem ou colocar aquelas armadilhas adesivas amarelas, que os bichos grudam tudo nela. Dei uma olhada aqui e achei essa armadilha no Mercado Livre que vai te ajudar. Segue o link do produto abaixo:'`;
+        // Obter a última mensagem do usuário para o orquestrador
+        const lastUserMessage = messageHistory.slice().reverse().find(m => m.role === 'user')?.content || "";
+        
+        const route = await orchestratorAgent(lastUserMessage);
+        console.log(`Orquestrador definiu a rota: ${route}`);
+        
+        let messages;
+        if (route.includes('BANANA')) {
+            messages = bananaAgent(messageHistory, userPlan);
+        } else {
+            messages = generalAgent(messageHistory, userPlan);
+        }
 
         const tools = [
             {
@@ -41,11 +92,6 @@ Exemplo de resposta boa para mosca branca no tomate:
                     }
                 }
             }
-        ];
-
-        let messages = [
-            { role: 'system', content: systemPrompt },
-            ...messageHistory
         ];
 
         const response = await groq.chat.completions.create({
