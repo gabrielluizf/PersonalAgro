@@ -2,6 +2,7 @@ import fs from 'fs';
 import Groq from 'groq-sdk';
 import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
+import { searchMercadoLivre } from './shopping.js';
 
 dotenv.config();
 
@@ -17,19 +18,75 @@ REGRAS INQUEBRÁVEIS:
 4. CONCISÃO E ESPELHAMENTO: Responda em no MÁXIMO 3 parágrafos curtos. Fale a língua do produtor (seja rústico se ele for, seja técnico se ele for).
 5. CONTEXTO: Você é especialista no bioma do Cerrado e nas pragas da região.
 
-Exemplo de resposta boa para Lagarta do Cartucho no milho:
-'Isso aí destrói a lavoura rápido. Como ela tá na parte de cima, no cartucho, o ideal é entrar com um controle biológico tipo o Baculovirus (que não mata os insetos bons) ou um químico com princípio ativo Espinosade ou Metomil, dependendo da infestação. Vai aplicar com bomba costal ou trator?'`;
+REGRAS DE PRODUTOS E LINKS:
+- Segurança primeiro: Só recomende produtos aprovados pelo MAPA/ANVISA e seguros para agricultura familiar.
+- NUNCA invente links. Sempre que for sugerir um produto, chame a ferramenta 'buscar_produto_real' com o princípio ativo ou nome comercial.
+- Ao receber o resultado da ferramenta, inclua o link real, o preço e o título do produto de forma natural na sua resposta.
+Exemplo: 'Para essa lagarta, o Baculovirus é tiro e queda e não mata as abelhas. Achei esse aqui no Mercado Livre: [Nome do Produto] por R$ [Preço]. Dá uma olhada no link: [Link]'`;
 
-        const completion = await groq.chat.completions.create({
-            messages: [
-                { role: 'system', content: systemPrompt },
-                ...messageHistory
-            ],
+        const tools = [
+            {
+                type: 'function',
+                function: {
+                    name: 'buscar_produto_real',
+                    description: 'Busca produtos agrícolas (químicos, biológicos, insumos) no Mercado Livre para retornar links e preços reais.',
+                    parameters: {
+                        type: 'object',
+                        properties: {
+                            query: {
+                                type: 'string',
+                                description: 'O termo de busca do produto (ex: Baculovirus, Espinosade, Metomil).'
+                            }
+                        },
+                        required: ['query']
+                    }
+                }
+            }
+        ];
+
+        let messages = [
+            { role: 'system', content: systemPrompt },
+            ...messageHistory
+        ];
+
+        const response = await groq.chat.completions.create({
+            messages: messages,
             model: 'llama-3.3-70b-versatile',
             temperature: 0.7,
+            tools: tools,
+            tool_choice: 'auto'
         });
 
-        return completion.choices[0]?.message?.content || "Desculpe, não consegui formular uma resposta agora.";
+        const responseMessage = response.choices[0]?.message;
+
+        if (responseMessage?.tool_calls) {
+            messages.push(responseMessage);
+
+            for (const toolCall of responseMessage.tool_calls) {
+                if (toolCall.function.name === 'buscar_produto_real') {
+                    const args = JSON.parse(toolCall.function.arguments);
+                    console.log(`Buscando no ML por: ${args.query}`);
+                    const searchResults = await searchMercadoLivre(args.query);
+                    
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        name: toolCall.function.name,
+                        content: JSON.stringify(searchResults)
+                    });
+                }
+            }
+
+            const finalResponse = await groq.chat.completions.create({
+                messages: messages,
+                model: 'llama-3.3-70b-versatile',
+                temperature: 0.7
+            });
+
+            return finalResponse.choices[0]?.message?.content || "Desculpe, não consegui formular uma resposta agora.";
+        }
+
+        return responseMessage?.content || "Desculpe, não consegui formular uma resposta agora.";
     } catch (error) {
         console.error("Erro no generateAgroResponse:", error);
         return "🌾 Opa! Deu um problema técnico aqui na minha horta. Tente de novo em instantes.";

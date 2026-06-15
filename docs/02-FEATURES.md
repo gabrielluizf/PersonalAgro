@@ -4,3 +4,4 @@
 - **Leitura de Imagem:** Utilização do Gemini 1.5 Flash para análise de fotos de plantações/doenças. *(Status: Planejado)*
 - **Uso de API de Clima:** Previsões e alertas climáticos para regiões específicas, como o Cerrado. *(Status: Planejado)*
 - **Integração RAG:** Consultoria baseada em manuais e documentos da Embrapa. *(Status: Planejado)*
+- **Integração de Compras - API Mercado Livre (Concluído):** Recomendação de produtos com busca em tempo real via Function Calling e Mercado Livre.

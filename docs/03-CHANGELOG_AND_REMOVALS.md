@@ -14,3 +14,7 @@
 - Adição de `userSessions` no `whatsapp.js` usando `Map()` para armazenar o histórico de mensagens por número.
 - O histórico é repassado na chamada da IA (`generateAgroResponse`) para dar contexto da conversa.
 - System Prompt alterado para focar em ser resolutivo: a IA agora sugere princípios ativos ou nomes comerciais de produtos, interrompendo o loop infinito de perguntas de diagnóstico caso já possua os dados.
+
+## Assistente de Compras com Function Calling
+- Adição do serviço `shopping.js` com a busca na API pública do Mercado Livre.
+- Refatoração da IA (`ai.js`) utilizando Function Calling (Tool Use) para o Groq Llama 3.3. O modelo agora aciona a ferramenta `buscar_produto_real` automaticamente para evitar alucinação de links e retornar URLs e preços verídicos para o produtor.
