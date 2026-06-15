@@ -1,34 +1,56 @@
-# Dossiê: Bananicultura em Itaguaru-GO
+# Dossiê Completo: Bananicultura em Itaguaru-GO (Diretrizes Embrapa)
 
-## 1. Clima de Itaguaru-GO
-- **Classificação:** Tropical com estação seca (Aw). 
+Este relatório foi gerado com base nas publicações oficiais, Sistemas de Produção e pesquisas da **Embrapa Mandioca e Fruticultura**, adaptado para a realidade de Itaguaru-GO.
+
+## 1. Clima e Realidade de Itaguaru-GO
+- **Classificação Climática:** Tropical com estação seca (Aw). 
 - **Sazonalidade:** Verões quentes e chuvosos (novembro a março), invernos com baixíssima umidade e secos (maio a agosto).
-- **Manejo:** A bananeira exige muita água. No período seco de Itaguaru, se o produtor não tiver sistema de irrigação, a produtividade despenca.
+- **Manejo Local:** A bananeira exige muita água (4 a 6 mm/dia). No período seco de Itaguaru, se o produtor não tiver sistema de irrigação (Microaspersão ou Gotejamento), a produtividade despenca.
 
-## 2. Adubação Ideal (Recomendação Embrapa)
-- **Regra de Ouro:** Não existe "receita de bolo", tudo depende da análise de solo e folha.
-- **Nitrogênio (N) e Potássio (K):** São os nutrientes que a banana mais puxa da terra. O potássio garante cachos graúdos e resistência. O nitrogênio faz a planta crescer vigorosa.
-- **Fósforo (P):** Fundamental pro enraizamento inicial. Deve ser jogado na cova na hora do plantio (40 a 120 kg de P2O5/ha).
-- **Aplicação:** Fazer adubação em "meia-lua" na parte mais alta do terreno ao redor da touceira, perto da "filha e neta".
+## 2. Tipos de Solo Ideais
+- **Textura:** Preferência por solos de textura média (areno-argilosa a argilo-arenosa), com teores de argila entre 20% e 40%.
+- **Profundidade e Drenagem:** Solos profundos (mais de 1 metro) e bem drenados. A bananeira não tolera encharcamento (causa apodrecimento do rizoma).
+- **Química e Topografia:** pH ideal entre 5,5 e 6,5. Terrenos planos a suavemente ondulados (até 8% de declividade).
 
-## 3. Principais Pragas e Doenças
+## 3. Cultivares, Mudas e Plantio
+- **Sem Sementes:** O plantio é feito apenas por propagação assexuada (mudas).
+- **Cultivares:**
+  - *Prata:* Prata-Anã, Pacovan. (Resistentes Embrapa: BRS Princesa, BRS Platina).
+  - *Nanica:* Grande Naine. (Resistente Embrapa: BRS Vitória).
+  - *Maçã:* Altamente suscetível ao Mal-do-Panamá. (Resistente Embrapa: BRS Tropical).
+- **Mudas:** Recomendação altíssima para mudas micropropagadas (in vitro) pois são livres de pragas. Mudas tradicionais (chifre/chifrão) precisam de desinfestação (água a 54°C por 20 min).
+- **Plantio:** Covas de 40x40x40 cm.
+
+## 4. Espaçamentos e Ciclo
+- **Porte Baixo/Médio (Nanica/Platina):** 2,5 x 2,5 m ou fileira dupla 3,0 x 2,0 x 2,0 m.
+- **Porte Alto (Prata/Maçã/Princesa):** 3,0 x 3,0 m ou fileira dupla 4,0 x 3,0 x 2,0 m.
+- **Ciclo Produtivo:**
+  - *Vegetativo (Até o cacho):* 7 a 10 meses.
+  - *Reprodutivo (Até a colheita):* 3 a 5 meses.
+  - *Total da 1ª Safra:* 11 a 15 meses.
+
+## 5. Adubação (Foco Embrapa)
+- **Regra:** Exige análise de solo.
+- **Fósforo (P):** Fundamental pro enraizamento. Aplicar tudo no fundo da cova no plantio (pouca mobilidade).
+- **Potássio (K):** Nutriente mais exportado. Engorda o cacho e previne tombamento. Aplicar parcelado (3 a 4 vezes na chuva, ou quinzenal/semanal na fertirrigação).
+- **Nitrogênio (N):** Para vigor vegetativo. Também muito parcelado.
+
+## 6. Pragas e Doenças (A Tríade)
 ### Broca-do-rizoma (Moleque-da-bananeira)
-- **O que é:** Um besourinho preto que bota ovos no pé da bananeira. A larva (lagarta) fura o rizoma todo.
-- **Sintomas:** A planta fica fraca, amarelando e os ventos fortes tombam a touceira porque ela não tem firmeza.
-- **Tratamento:** Limpeza das touceiras, iscas atrativas tipo "queijo" ou "telha", e em último caso o uso de controle biológico com o fungo *Beauveria bassiana* ou inseticidas de prateleira liberados no Brasil.
+- **Problema:** Besouro cujas larvas furam o rizoma, enfraquecendo a planta e causando tombamento (cai com o vento).
+- **Solução:** Mudas limpas, iscas tipo "queijo" ou "telha" com o fungo *Beauveria bassiana*, e limpeza da área.
 
 ### Sigatoka (Negra e Amarela)
-- **O que é:** Um fungo que ataca as folhas, queimando tudo e parando a fotossíntese.
-- **Sintomas:** Estrias marrons nas folhas que evoluem para folhas totalmente secas. A Sigatoka-negra é a pior.
-- **Tratamento:** Desfolha sanitária (cortar folhas doentes), não plantar muito amontoado (espaçamento) e uso de fungicidas. A Embrapa foca em lançar mudas já resistentes.
+- **Problema:** Fungo que queima as folhas, reduzindo fotossíntese.
+- **Solução:** Cultivares resistentes da Embrapa (ex: BRS Vitória), desfolha sanitária rigorosa e fungicidas com óleo mineral.
 
 ### Mal-do-Panamá
-- **O que é:** É o câncer da bananeira. Um fungo (*Fusarium*) que fica no solo por anos e destrói os vasos da planta.
-- **Sintomas:** Folhas mais velhas amarelam e o caule racha, ficando parecendo um "guarda-chuva fechado".
-- **Tratamento:** NÃO TEM CURA! Se pegou, tem que arrancar e tacar fogo. A prevenção é não trazer lama de fora, limpar ferramentas e plantar variedades resistentes da Embrapa (como a BRS Princesa ou BRS Platina).
+- **Problema:** Fungo de solo mortal (*Fusarium*). A planta amarela e fica parecendo um "guarda-chuva fechado".
+- **Solução:** NÃO TEM CURA AGROTÓXICA. Plantar variedades resistentes (BRS Princesa, BRS Tropical) e desinfetar ferramentas com hipoclorito a 1% para não levar o fungo de uma touceira à outra.
 
-## 4. Linguajar Caipira (Dicionário do Produtor)
-- **Touceira:** A moita onde fica a "mãe, filha e neta".
+## 7. Linguajar Caipira (Dicionário do Produtor Local)
+- **Touceira:** A moita onde fica a "mãe, filha e neta". (Regra de ouro: manter só as 3 para não roubar força).
 - **Rizoma:** O batatão da raiz.
+- **Mangará:** O "coração" da banana (deve ser cortado deixando a última bananinha).
 - **Engordar o cacho:** Encher os frutos com potássio.
-- **Tombamento:** Quando a bananeira cai pelo vento (geralmente por culpa da broca).
+- **Tombamento:** Quando a bananeira cai pelo vento.
