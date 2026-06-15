@@ -21,11 +21,13 @@
   "homepage": "https://github.com/cauacreis/PersonalAgro#readme",
   "type": "module",
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
     "@supabase/supabase-js": "^2.108.2",
     "@whiskeysockets/baileys": "^7.0.0-rc13",
     "dotenv": "^17.4.2",
     "google-tts-api": "^2.0.2",
     "groq-sdk": "^1.2.1",
+    "mime-types": "^3.0.2",
     "qrcode-terminal": "^0.12.0"
   }
 }

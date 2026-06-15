@@ -3,10 +3,12 @@ import Groq from 'groq-sdk';
 import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
 import { searchMercadoLivre } from './shopping.js';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 
 dotenv.config();
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 export async function orchestratorAgent(userMessage) {
     const systemPrompt = `Você é o roteador do sistema. Se a mensagem do usuário mencionar banana, bananeira, cacho, pacova, pragas comuns da banana, ou se for uma continuação de uma conversa sobre banana, responda APENAS com 'BANANA'. Para qualquer outra planta, assunto genérico ou apenas um 'bom dia', responda APENAS com 'GERAL'.`;
@@ -40,7 +42,9 @@ export function bananaAgent(messageHistory, userPlan) {
 DADOS DA EMBRAPA E CONHECIMENTO LOCAL:
 ${knowledgeBase}
 
-REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.`;
+REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.
+
+Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRADUZA esse diagnóstico para uma linguagem simples e caipira, explique como resolver e busque os produtos necessários no Mercado Livre. NUNCA fale o termo técnico em latim pro produtor.`;
 
     return [
         { role: 'system', content: systemPrompt },
@@ -178,5 +182,28 @@ export async function generateAudioResponse(text) {
     } catch (error) {
         console.error("Erro no generateAudioResponse:", error);
         return null;
+    }
+}
+
+export async function analyzeCropImage(imageBuffer, mimeType, userCaption) {
+    try {
+        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        const systemPrompt = `Você é um fitopatologista sênior, hiper-especialista em doenças de plantas do Cerrado Brasileiro, especialmente Banana na região de Itaguaru-GO. Analise a imagem fornecida (e use a legenda do usuário '${userCaption}' como contexto). Dê um diagnóstico técnico preciso sobre o que está vendo (praga, doença, deficiência nutricional). Responda com termos técnicos, mas curtos. NUNCA invente nada; se não tiver certeza, diga que precisa de uma análise de laboratório.`;
+        
+        const imageParts = [
+            {
+                inlineData: {
+                    data: imageBuffer.toString("base64"),
+                    mimeType
+                }
+            }
+        ];
+
+        const result = await model.generateContent([systemPrompt, ...imageParts]);
+        const response = await result.response;
+        return response.text();
+    } catch (error) {
+        console.error("Erro no analyzeCropImage:", error);
+        return "Erro ao analisar imagem com Gemini.";
     }
 }

@@ -3,7 +3,7 @@ import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
-import { generateAgroResponse, transcribeAudio, generateAudioResponse } from './ai.js';
+import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
 const userSessions = new Map();
 
@@ -71,6 +71,24 @@ export async function connectToWhatsApp() {
                 textContext = msg.message.conversation;
             } else if (msgType === 'extendedTextMessage') {
                 textContext = msg.message.extendedTextMessage.text;
+            } else if (msgType === 'imageMessage') {
+                console.log('Baixando imagem para análise...');
+                const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
+                    logger: console, 
+                    reuploadRequest: sock.updateMediaMessage 
+                });
+                
+                const mimeType = msg.message.imageMessage.mimetype;
+                const caption = msg.message.imageMessage.caption || '';
+                
+                console.log('Analisando imagem com Gemini Flash...');
+                const diag = await analyzeCropImage(buffer, mimeType, caption);
+                console.log(`Diagnóstico: "${diag}"`);
+                
+                textContext = `[DIAGNÓSTICO TÉCNICO DE IMAGEM: ${diag}]`;
+                if(caption) {
+                    textContext += `\nLegenda do usuário: ${caption}`;
+                }
             } else if (msgType === 'audioMessage') {
                 console.log('Baixando áudio para transcrição...');
                 const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
