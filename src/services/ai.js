@@ -4,6 +4,7 @@ import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
 import { searchMercadoLivre } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
+import { salvarCultura } from './database.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 dotenv.config();
@@ -30,7 +31,7 @@ export async function orchestratorAgent(userMessage) {
     }
 }
 
-export function bananaAgent(messageHistory, userPlan) {
+export function bananaAgent(messageHistory, userPlan, userCrop) {
     let knowledgeBase = '';
     let moonKnowledge = '';
     try {
@@ -43,6 +44,11 @@ export function bananaAgent(messageHistory, userPlan) {
     const systemPrompt = `Você é o Personal Agro, hiper-especialista em Banana na região de Itaguaru, Goiás. Você sabe tudo sobre o clima da região e o mercado de bananas. Fale de forma simples e caipira. Se o usuário perguntar de clima, dê dicas focadas na bananeira. Se ele bater no limite do plano '${userPlan}', ofereça o Premium por R$ 84,99. Use os dados da Embrapa para dar diagnósticos precisos.
 
 REGRA INQUEBRÁVEL DE CIDADE: NUNCA adivinhe a cidade do usuário. NUNCA assuma que ele é de Anápolis ou qualquer outra cidade. Se ele perguntar de clima ou plantio e a cidade não estiver explícita na mensagem ou no histórico recente, PARE e PERGUNTE: 'De qual cidade você tá falando, sô?'. O usuário pode ser de Itaguaru-GO, mas você só pode usar essa cidade se ele confirmar.
+
+ANAMNESE AGRONÔMICA: A cultura atual desse produtor no nosso banco de dados é '${userCrop}'. Se for 'indefinido' e ele pedir dica de plantio, praga ou clima, PARE TUDO e pergunte: 'Opa, mas o que você tá plantando (ou quer plantar) aí, sô?'.
+Se ele responder a cultura (ex: banana, milho, tomate), OBRIGATORIAMENTE use a ferramenta 'memorizar_cultura' para salvar essa informação. A partir daí, toda dica deve ser focada nessa planta.
+
+REGRA SOBRE VENDAS: NUNCA termine a mensagem com frases robóticas como 'considere contratar nosso plano'. Se for oferecer o Premium, seja caipira e natural, tipo: 'Se quiser que eu leia laudo de solo pra você, é só dar um grito e assinar o Premium!'. Ofereça no máximo 1 vez por dia.
 
 Sempre que o usuário perguntar de plantio, clima ou se é uma boa hora para plantar, use a ferramenta 'consultar_clima'. Quando for dar a resposta final com o clima, LEIA o arquivo de conhecimento sobre a Lua e combine a previsão do tempo com a fase da lua atual para dar uma recomendação matadora. Ex: 'Hoje tem chuva e a lua tá minguante, época boa pra mexer na raiz!'.
 
@@ -62,7 +68,7 @@ Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRA
     ];
 }
 
-export function generalAgent(messageHistory, userPlan) {
+export function generalAgent(messageHistory, userPlan, userCrop) {
     let moonKnowledge = '';
     try {
         moonKnowledge = fs.readFileSync('./docs/knowledge_base/luas_plantio.md', 'utf-8');
@@ -73,6 +79,11 @@ export function generalAgent(messageHistory, userPlan) {
     const systemPrompt = `Você é o Personal Agro geral. Responde sobre qualquer cultura de forma simples, fala sobre o clima e também vende o plano Premium por R$ 84,99 se o usuário precisar. Se o usuário perguntar de banana, diga que você tem um colega especialista nisso que vai assumir.
 
 REGRA INQUEBRÁVEL DE CIDADE: NUNCA adivinhe a cidade do usuário. NUNCA assuma que ele é de Anápolis ou qualquer outra cidade. Se ele perguntar de clima ou plantio e a cidade não estiver explícita na mensagem ou no histórico recente, PARE e PERGUNTE: 'De qual cidade você tá falando, sô?'. O usuário pode ser de Itaguaru-GO, mas você só pode usar essa cidade se ele confirmar.
+
+ANAMNESE AGRONÔMICA: A cultura atual desse produtor no nosso banco de dados é '${userCrop}'. Se for 'indefinido' e ele pedir dica de plantio, praga ou clima, PARE TUDO e pergunte: 'Opa, mas o que você tá plantando (ou quer plantar) aí, sô?'.
+Se ele responder a cultura (ex: banana, milho, tomate), OBRIGATORIAMENTE use a ferramenta 'memorizar_cultura' para salvar essa informação. A partir daí, toda dica deve ser focada nessa planta.
+
+REGRA SOBRE VENDAS: NUNCA termine a mensagem com frases robóticas como 'considere contratar nosso plano'. Se for oferecer o Premium, seja caipira e natural, tipo: 'Se quiser que eu leia laudo de solo pra você, é só dar um grito e assinar o Premium!'. Ofereça no máximo 1 vez por dia.
 
 Sempre que o usuário perguntar de plantio, clima ou se é uma boa hora para plantar, use a ferramenta 'consultar_clima'. Quando for dar a resposta final com o clima, LEIA o arquivo de conhecimento sobre a Lua e combine a previsão do tempo com a fase da lua atual para dar uma recomendação matadora. Ex: 'Hoje tem chuva e a lua tá minguante, época boa pra mexer na raiz!'.
 
@@ -87,7 +98,7 @@ REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS come
     ];
 }
 
-export async function generateAgroResponse(messageHistory, userPlan) {
+export async function generateAgroResponse(messageHistory, userPlan, userCrop, whatsappNumber) {
     try {
         // Obter a última mensagem do usuário para o orquestrador
         const lastUserMessage = messageHistory.slice().reverse().find(m => m.role === 'user')?.content || "";
@@ -97,9 +108,9 @@ export async function generateAgroResponse(messageHistory, userPlan) {
         
         let messages;
         if (route.includes('BANANA')) {
-            messages = bananaAgent(messageHistory, userPlan);
+            messages = bananaAgent(messageHistory, userPlan, userCrop);
         } else {
-            messages = generalAgent(messageHistory, userPlan);
+            messages = generalAgent(messageHistory, userPlan, userCrop);
         }
 
         const tools = [
@@ -134,6 +145,27 @@ export async function generateAgroResponse(messageHistory, userPlan) {
                             }
                         },
                         required: ['cidade']
+                    }
+                }
+            },
+            {
+                type: 'function',
+                function: {
+                    name: 'memorizar_cultura',
+                    description: 'Salva a cultura que o usuário quer plantar ou cuidar no banco de dados para memória de longo prazo.',
+                    parameters: {
+                        type: 'object',
+                        properties: {
+                            whatsapp_number: {
+                                type: 'string',
+                                description: "O número de whatsapp do usuário. Basta passar a variável whatsappNumber do escopo."
+                            },
+                            cultura: {
+                                type: 'string',
+                                description: "A cultura que o usuário está plantando (ex: 'banana', 'milho', 'tomate')."
+                            }
+                        },
+                        required: ['whatsapp_number', 'cultura']
                     }
                 }
             }
@@ -178,6 +210,18 @@ export async function generateAgroResponse(messageHistory, userPlan) {
                         role: 'tool',
                         tool_call_id: toolCall.id,
                         content: JSON.stringify(weatherResults)
+                    });
+                } else if (toolCall.function.name === 'memorizar_cultura') {
+                    const args = JSON.parse(toolCall.function.arguments);
+                    console.log(`Memorizando cultura: ${args.cultura} para o número ${whatsappNumber}`);
+                    
+                    // Sobrescreve o whatsapp_number do argumento com a variável de escopo por segurança
+                    await salvarCultura(whatsappNumber, args.cultura);
+                    
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ status: "Cultura memorizada com sucesso no banco de dados do usuário." })
                     });
                 }
             }

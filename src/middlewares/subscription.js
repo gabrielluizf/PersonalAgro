@@ -15,7 +15,7 @@ export async function checkMessageLimit(whatsappNumber) {
       // Fallback (Bypass) de testes: Se a tabela não existir, libera acesso automático como Premium
       if (error.code === 'PGRST205') {
         console.log("⚠️ AVISO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (Acesso Premium Liberado).");
-        return { allowed: true, planType: 'premium' };
+        return { allowed: true, planType: 'premium', selectedCrop: 'indefinido' };
       }
       
       return { allowed: false, reply: "🌾 Opa! Tivemos um problema no sistema. Tente novamente mais tarde." };
@@ -43,7 +43,7 @@ export async function checkMessageLimit(whatsappNumber) {
         .update({ messages_used: profile.messages_used + 1 })
         .eq('whatsapp_number', whatsappNumber);
         
-      return { allowed: true, planType: profile.plan_type };
+      return { allowed: true, planType: profile.plan_type, selectedCrop: profile.selected_crop || 'indefinido' };
     }
 
     // B) Se for low_ticket, checa o limite numérico
@@ -61,10 +61,10 @@ export async function checkMessageLimit(whatsappNumber) {
         .update({ messages_used: profile.messages_used + 1 })
         .eq('whatsapp_number', whatsappNumber);
 
-      return { allowed: true, planType: profile.plan_type };
+      return { allowed: true, planType: profile.plan_type, selectedCrop: profile.selected_crop || 'indefinido' };
     }
 
-    return { allowed: true, planType: profile?.plan_type || 'low_ticket' };
+    return { allowed: true, planType: profile?.plan_type || 'low_ticket', selectedCrop: profile?.selected_crop || 'indefinido' };
 
   } catch (err) {
     console.error('Erro no middleware subscription:', err);

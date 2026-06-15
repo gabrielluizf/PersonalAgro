@@ -135,7 +135,7 @@ export async function connectToWhatsApp() {
                 history.shift();
             }
 
-            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket');
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', whatsappNumber);
             
             // Adiciona a resposta do bot ao histórico
             history.push({ role: 'assistant', content: aiResponse });
