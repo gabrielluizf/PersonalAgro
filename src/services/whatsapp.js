@@ -92,21 +92,32 @@ export async function connectToWhatsApp() {
                 textContext = messageContent.extendedTextMessage.text;
             } else if (msgType === 'imageMessage') {
                 console.log('Baixando imagem para análise...');
-                const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
-                    logger: console, 
-                    reuploadRequest: sock.updateMediaMessage 
-                });
-                
-                const mimeType = messageContent.imageMessage.mimetype;
-                const caption = messageContent.imageMessage.caption || '';
-                
-                console.log('Analisando imagem com Gemini Flash...');
-                const diag = await analyzeCropImage(buffer, mimeType, caption);
-                console.log(`Diagnóstico: "${diag}"`);
-                
-                textContext = `[DIAGNÓSTICO TÉCNICO DE IMAGEM: ${diag}]`;
-                if(caption) {
-                    textContext += `\nLegenda do usuário: ${caption}`;
+                try {
+                    const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
+                        logger: console, 
+                        reuploadRequest: sock.updateMediaMessage 
+                    });
+                    
+                    if (buffer) {
+                        console.log('🖼️ Imagem baixada com sucesso. Tamanho:', buffer.length);
+                        const mimeType = messageContent.imageMessage.mimetype;
+                        const caption = messageContent.imageMessage.caption || '';
+                        
+                        console.log('Analisando imagem com Gemini Flash...');
+                        const diag = await analyzeCropImage(buffer, mimeType, caption);
+                        console.log(`Diagnóstico: "${diag}"`);
+                        
+                        textContext = `[DIAGNÓSTICO TÉCNICO DE IMAGEM: ${diag}]`;
+                        if(caption) {
+                            textContext += `\nLegenda do usuário: ${caption}`;
+                        }
+                    } else {
+                        console.error('Falha: Buffer da imagem veio vazio.');
+                        textContext = `[FALHA NA ANÁLISE VISUAL: Não foi possível carregar a imagem do WhatsApp.]`;
+                    }
+                } catch (e) {
+                    console.error('Erro ao baixar mídia da imagem:', e);
+                    textContext = `[FALHA NA ANÁLISE VISUAL: Ocorreu um erro na conexão ao processar a imagem do WhatsApp.]`;
                 }
             } else if (msgType === 'audioMessage') {
                 console.log('Baixando áudio para transcrição...');

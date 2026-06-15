@@ -31,3 +31,8 @@
 ## Remoção de Responsabilidade do LLM (Anti-Alucinação de Link)
 - A geração da URL final foi removida do LLM para eliminar erros 404. O LLM agora apenas prepara o terreno, e o código Node.js injeta a URL capturada do Mercado Livre diretamente no final da mensagem (`ai.js`).
 - O script de autopush (`autopush.sh`) foi criado para permitir mensagens de commit dinâmicas, melhorando o versionamento.
+
+## Visão Computacional e Blindagem de Mídia
+- O download do buffer de mídia (`whatsapp.js`) foi blindado com um bloco try/catch e logs de tamanho para garantir que imagens não venham vazias, falhando com mais graciosidade caso a API do Baileys engasgue.
+- O prompt do Gemini Vision (`ai.js`) foi refatorado de "diagnóstico técnico e preciso" para "descrição visual assistida e possibilidades", permitindo que o Gemini descreva melhor manchas, furos e cores em vez de se forçar a dar um laudo definitivo imediato (reduzindo "erros de análise").
+- Os Agentes de Conversa agora conseguem ler o erro `[FALHA NA ANÁLISE VISUAL]` e pedir educadamente para o usuário descrever o problema no formato de texto.
