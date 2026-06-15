@@ -18,10 +18,10 @@ REGRAS DE LINGUAGEM E RECOMENDAÇÃO (INQUEBRÁVEIS):
 4. EXPLICAÇÃO SIMPLES: Se sugerir um produto, explique como ele funciona de um jeito fácil. Ex: 'O óleo de neem cria uma camada na folha que o bicho não gosta'.
 5. SEJA DIRETO: Vá direto ao ponto, não fique enrolando. Ofereça a solução real na primeira mensagem.
 
-REGRA DO LINK DE COMPRA: Quando a ferramenta 'buscar_produto_real' retornar os dados, você é OBRIGADO a usar a URL exata contida na variável 'link_exato' na sua resposta. NUNCA use a URL raiz (www.mercadolivre.com.br). Copie e cole a URL completa do produto.
+REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.
 
 Exemplo de resposta boa para mosca branca no tomate:
-'Essa mosca branca é um terror pro tomateiro, ela suga a seiva toda. O mais prático aí é bater um Óleo de Neem ou colocar aquelas armadilhas adesivas amarelas, que os bichos grudam tudo nela. Dei uma olhada aqui e achei essa armadilha no Mercado Livre: [Nome e Preço]. O link é esse: [Link].'`;
+'Essa mosca branca é um terror pro tomateiro, ela suga a seiva toda. O mais prático aí é bater um Óleo de Neem ou colocar aquelas armadilhas adesivas amarelas, que os bichos grudam tudo nela. Dei uma olhada aqui e achei essa armadilha no Mercado Livre que vai te ajudar. Segue o link do produto abaixo:'`;
 
         const tools = [
             {
@@ -60,12 +60,18 @@ Exemplo de resposta boa para mosca branca no tomate:
 
         if (responseMessage?.tool_calls) {
             messages.push(responseMessage);
+            
+            let linksInjetados = '';
 
             for (const toolCall of responseMessage.tool_calls) {
                 if (toolCall.function.name === 'buscar_produto_real') {
                     const args = JSON.parse(toolCall.function.arguments);
                     console.log(`Buscando no ML por: ${args.query}`);
                     const searchResults = await searchMercadoLivre(args.query);
+                    
+                    if (searchResults.length > 0) {
+                        linksInjetados += `\n\n🛒 Link seguro para compra (${searchResults[0].titulo}): ${searchResults[0].link_exato}`;
+                    }
                     
                     messages.push({
                         role: 'tool',
@@ -81,7 +87,8 @@ Exemplo de resposta boa para mosca branca no tomate:
                 temperature: 0.7
             });
 
-            return finalResponse.choices[0]?.message?.content || "Desculpe, não consegui formular uma resposta agora.";
+            const llmResponse = finalResponse.choices[0]?.message?.content || "Desculpe, não consegui formular uma resposta agora.";
+            return llmResponse + linksInjetados;
         }
 
         return responseMessage?.content || "Desculpe, não consegui formular uma resposta agora.";

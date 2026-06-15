@@ -27,3 +27,7 @@
 - `shopping.js`: Retorno mapeado de `link` para `link_exato` extraindo diretamente o `permalink` da API.
 - `ai.js`: System Prompt fortificado com a 'REGRA DO LINK DE COMPRA' para obrigar o LLM a copiar o `link_exato` em vez de inventar a URL raiz do Mercado Livre.
 - Revisão do array de mensagens no Tool Calling garantindo conformidade com a documentação do Llama (remoção do campo `name` na role `tool` para evitar bugs de parsing).
+
+## Remoção de Responsabilidade do LLM (Anti-Alucinação de Link)
+- A geração da URL final foi removida do LLM para eliminar erros 404. O LLM agora apenas prepara o terreno, e o código Node.js injeta a URL capturada do Mercado Livre diretamente no final da mensagem (`ai.js`).
+- O script de autopush (`autopush.sh`) foi criado para permitir mensagens de commit dinâmicas, melhorando o versionamento.

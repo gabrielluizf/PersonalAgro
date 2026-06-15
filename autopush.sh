@@ -1,4 +1,9 @@
 #!/bin/bash
 git add .
-git commit -m "Auto-push: Backup do estado atual do projeto"
+if [ -z "$1" ]; then
+  read -p "Digite a mensagem do commit: " MSG
+else
+  MSG="$1"
+fi
+git commit -m "$MSG"
 git push origin main

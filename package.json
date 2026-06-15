@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "save": "git add . && git commit -m \"Auto-push: Backup do estado atual do projeto\" && git push origin main"
+    "save": "bash ./autopush.sh"
   },
   "repository": {
     "type": "git",
