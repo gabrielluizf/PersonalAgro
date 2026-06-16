@@ -47,3 +47,4 @@
 - **Otimização Baileys**: Implementado `syncFullHistory: false`, `generateHighQualityLinkPreviews: false` e `markOnlineOnConnect: false` no Socket config economizando uso de RAM do servidor Node.js.
 - **Tratamento de Exceções**: Adicionados listeners de `uncaughtException` e `unhandledRejection` no index.js. `try/catch` global envolvendo os agentes da IA.
 - **Segurança**: Diretiva de Prompt Injection anexada à lógica do Agente Orquestrador, Banana e Geral. Instruções explícitas forçam a IA a ignorar comandos de sistema, e não quebrar a persona em conversas hostis.
+- **Deploy/Health Check**: Criação do servidor web `src/server.js` utilizando Express rodando na porta dinâmica do ambiente ou 3000, com a rota GET `/ping` respondendo HTTP 200 `pong`. Integrado no `index.js` para manter o PaaS (AWS/Render) rodando sem derrubar o bot.
