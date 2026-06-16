@@ -61,7 +61,7 @@ ${knowledgeBase}
 DADOS DAS FASES DA LUA E PLANTIO:
 ${moonKnowledge}
 
-REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.
+REGRA DO LINK DE COMPRA: NUNCA escreva 'Segue o link', 'Aqui está o link' ou gere URLs na sua resposta. Se você recomendar um produto ou usar a ferramenta de busca, o link real será injetado automaticamente pelo sistema DEPOIS da sua mensagem.
 
 Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRADUZA esse diagnóstico para uma linguagem simples e caipira, explique como resolver e busque os produtos necessários no Mercado Livre. NUNCA fale o termo técnico em latim pro produtor.`;
 
@@ -93,7 +93,7 @@ Sempre que o usuário perguntar de plantio, clima ou se é uma boa hora para pla
 DADOS DAS FASES DA LUA E PLANTIO:
 ${moonKnowledge}
 
-REGRA DO LINK DE COMPRA: Quando usar a ferramenta de busca, responda APENAS comentando sobre o produto encontrado e diga 'Segue o link do produto abaixo:'. NUNCA tente escrever ou gerar nenhuma URL ou link na sua resposta.`;
+REGRA DO LINK DE COMPRA: NUNCA escreva 'Segue o link', 'Aqui está o link' ou gere URLs na sua resposta. Se você recomendar um produto ou usar a ferramenta de busca, o link real será injetado automaticamente pelo sistema DEPOIS da sua mensagem.`;
 
     return [
         { role: 'system', content: systemPrompt },
