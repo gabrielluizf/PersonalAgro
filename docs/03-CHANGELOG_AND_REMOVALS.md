@@ -48,3 +48,5 @@
 - **Tratamento de Exceções**: Adicionados listeners de `uncaughtException` e `unhandledRejection` no index.js. `try/catch` global envolvendo os agentes da IA.
 - **Segurança**: Diretiva de Prompt Injection anexada à lógica do Agente Orquestrador, Banana e Geral. Instruções explícitas forçam a IA a ignorar comandos de sistema, e não quebrar a persona em conversas hostis.
 - **Deploy/Health Check**: Criação do servidor web `src/server.js` utilizando Express rodando na porta dinâmica do ambiente ou 3000, com a rota GET `/ping` respondendo HTTP 200 `pong`. Integrado no `index.js` para manter o PaaS (AWS/Render) rodando sem derrubar o bot.
+- **Produção e Nuvem**: Criação do arquivo `ecosystem.config.cjs` para gerenciar a aplicação via PM2. 
+- **Documentação de Deploy**: Criado o documento `docs/05-DEPLOY_AWS.md` contendo todo o fluxo operacional de deploy via terminal Linux e chaves EC2 para subir o Personal Agro no Free Tier da Amazon AWS.
