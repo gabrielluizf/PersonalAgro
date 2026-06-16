@@ -287,9 +287,8 @@ export async function generateAudioResponse(text) {
 }
 
 export async function analyzeCropImage(imageBuffer, mimeType, userCaption) {
-    try {
-        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-        const systemPrompt = `Você é o assistente técnico especialista do Personal Agro. 
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const systemPrompt = `Você é o assistente técnico especialista do Personal Agro. 
 Analise a imagem agrícola com rigor clínico.
 REGRAS OBRIGATÓRIAS:
 1. ANAMNESE VISUAL: Identifique sintomas (manchas, necrose, clorose, insetos, pragas). Compare com o conhecimento técnico agrícola de referência.
@@ -300,21 +299,30 @@ REGRAS OBRIGATÓRIAS:
    - Hipóteses prováveis (de 1 a 3 no máximo).
    - Recomendação de manejo imediato (sempre simples e prático).
    - Se a imagem for irrelevante ou impossível de analisar, responda estritamente: '[FALHA NA ANÁLISE VISUAL: Não foi possível identificar padrões claros na imagem]'.`;
-        
-        const imageParts = [
-            {
-                inlineData: {
-                    data: imageBuffer.toString("base64"),
-                    mimeType
-                }
+    
+    const imageParts = [
+        {
+            inlineData: {
+                data: imageBuffer.toString("base64"),
+                mimeType
             }
-        ];
+        }
+    ];
 
-        const result = await model.generateContent([systemPrompt, ...imageParts]);
-        const response = await result.response;
-        return response.text();
-    } catch (error) {
-        console.error("Erro no analyzeCropImage:", error);
-        return "Erro ao analisar imagem com Gemini.";
+    let retries = 3;
+    while (retries > 0) {
+        try {
+            const result = await model.generateContent([systemPrompt, ...imageParts]);
+            const response = await result.response;
+            return response.text();
+        } catch (error) {
+            console.error(`Erro no analyzeCropImage (Tentativas restantes: ${retries - 1}):`, error.message);
+            retries--;
+            if (retries === 0) {
+                return "[FALHA NA ANÁLISE VISUAL: A inteligência visual está sobrecarregada no momento (Erro 503 da API).]";
+            }
+            // Espera 2 segundos antes de tentar de novo
+            await new Promise(resolve => setTimeout(resolve, 2000));
+        }
     }
 }
