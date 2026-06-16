@@ -41,3 +41,9 @@
 - Atualizada versão do modelo Gemini de `gemini-1.5-flash` para `gemini-2.5-flash` em `ai.js` resolvendo o erro 404 (modelo descontinuado).
 - Ajuste no prompt de Anamnese: corrigida a instrução literal onde a IA mandava o produtor "falar de um jeito caipira". A IA agora assume a persona caipira e pede gentilmente a descrição sem ofender o usuário.
 - Criação do script `scratch/reload_cache.sql` (`NOTIFY pgrst, reload_schema;`) para atualizar o schema cache do Supabase e resolver o erro PGRST205 (tabela não encontrada).
+
+## Fase 6.5: Refatoração, Segurança e Performance
+- **Anti-Spam (Lock)**: O `whatsapp.js` agora possui um `processingUsers = new Set()` bloqueando a leitura de novas mensagens caso a mensagem anterior daquele usuário ainda esteja na fila da IA. Evita flood e double-processing.
+- **Otimização Baileys**: Implementado `syncFullHistory: false`, `generateHighQualityLinkPreviews: false` e `markOnlineOnConnect: false` no Socket config economizando uso de RAM do servidor Node.js.
+- **Tratamento de Exceções**: Adicionados listeners de `uncaughtException` e `unhandledRejection` no index.js. `try/catch` global envolvendo os agentes da IA.
+- **Segurança**: Diretiva de Prompt Injection anexada à lógica do Agente Orquestrador, Banana e Geral. Instruções explícitas forçam a IA a ignorar comandos de sistema, e não quebrar a persona em conversas hostis.

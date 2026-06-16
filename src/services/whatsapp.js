@@ -6,19 +6,22 @@ import { checkMessageLimit } from '../middlewares/subscription.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
 const userSessions = new Map();
+const processingUsers = new Set();
 
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
     const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys');
 
+    const socketConfig = {
+        auth: state,
+        printQRInTerminal: false,
+        syncFullHistory: false,
+        generateHighQualityLinkPreviews: false,
+        markOnlineOnConnect: false
+    };
+
     // Inicializa o socket do Baileys
-    const sock = makeWASocket.default ? makeWASocket.default({
-        auth: state,
-        printQRInTerminal: false
-    }) : makeWASocket({
-        auth: state,
-        printQRInTerminal: false
-    });
+    const sock = makeWASocket.default ? makeWASocket.default(socketConfig) : makeWASocket(socketConfig);
 
     // Salva as credenciais sempre que atualizadas
     sock.ev.on('creds.update', saveCreds);
@@ -56,8 +59,16 @@ export async function connectToWhatsApp() {
         const sender = msg.key.remoteJid;
         const whatsappNumber = sender.split('@')[0];
 
-        // Passa o número pela guilhotina (middleware de assinatura)
-        const check = await checkMessageLimit(whatsappNumber);
+        // Anti-spam: ignora se já estiver processando
+        if (processingUsers.has(whatsappNumber)) {
+            await sock.sendMessage(sender, { text: "Guenta a mão sô, tô processando sua última mensagem!" }, { quoted: msg });
+            return;
+        }
+        processingUsers.add(whatsappNumber);
+
+        try {
+            // Passa o número pela guilhotina (middleware de assinatura)
+            const check = await checkMessageLimit(whatsappNumber);
 
         if (!check.allowed) {
             // Bloqueado: responde com o texto vendedor
@@ -193,6 +204,11 @@ export async function connectToWhatsApp() {
             } else {
                 await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
             }
+        } catch (globalError) {
+            console.error('Erro global ao processar mensagem:', globalError);
+            await sock.sendMessage(sender, { text: "Eita, minha cabeça deu um nó aqui agora com a internet! Pode repetir, por favor?" }, { quoted: msg });
+        } finally {
+            processingUsers.delete(whatsappNumber);
         }
     });
 }
