@@ -50,3 +50,22 @@
 - **Deploy/Health Check**: Criação do servidor web `src/server.js` utilizando Express rodando na porta dinâmica do ambiente ou 3000, com a rota GET `/ping` respondendo HTTP 200 `pong`. Integrado no `index.js` para manter o PaaS (AWS/Render) rodando sem derrubar o bot.
 - **Produção e Nuvem**: Criação do arquivo `ecosystem.config.cjs` para gerenciar a aplicação via PM2. 
 - **Documentação de Deploy**: Criado o documento `docs/05-DEPLOY_AWS.md` contendo todo o fluxo operacional de deploy via terminal Linux e chaves EC2 para subir o Personal Agro no Free Tier da Amazon AWS.
+
+## Fase 7: Arquitetura Multi-Cultura (Subagentes por Planta)
+- **Registro de Agentes (`CROP_REGISTRY`)**: `ai.js` refatorado para arquitetura de fábrica de agentes. O orquestrador agora roteia entre 8 especialistas (BANANA, MILHO, FEIJAO, SOJA, CAFE, TOMATE, MANDIOCA, CITROS) + agente GERAL.
+- **Novas Bases de Conhecimento Embrapa** em `docs/knowledge_base/`: milho_cerrado.md, feijao_goias.md, soja_cerrado.md, cafe_cerrado.md, tomate_goias.md, mandioca_goias.md, citros_goias.md — todas no padrão do dossiê da banana (clima/solo/cultivares/pragas/doenças/dicionário caipira).
+- **Roteamento Rápido (Fast Path)**: regex compiladas uma vez no boot detectam a cultura citada explicitamente na mensagem e pulam a chamada de LLM do roteador — economia de ~1 requisição Groq por mensagem óbvia (latência e custo).
+- **Cache de Knowledge Base**: as bases agora são lidas do disco UMA VEZ na inicialização (antes eram `readFileSync` a cada mensagem). Menos I/O e latência.
+- **Fase da Lua em Tempo Real**: novo serviço `src/services/moon.js` calcula a fase lunar atual (algoritmo do ciclo sinódico validado contra datas de eclipses reais). O CONTEXTO DE HOJE (data + lua) é injetado no system prompt, permitindo que a IA cumpra a regra de combinar clima com lua (antes ela não sabia qual era a fase atual).
+- **Cache TTL no Clima**: `weather.js` com cache de 10 minutos por cidade (protege contra rate limit do wttr.in em perguntas repetidas) e retorno enriquecido com máxima/mínima do dia.
+- **Orquestrador com Viés**: se o usuário já tem cultura registrada no banco, mensagens ambíguas priorizam o especialista dela; resposta do roteador é validada contra o registro (anti-alucinação de rota).
+- **Parsing Seguro de Tools**: argumentos das tool calls passam por `safeParseArgs` (JSON malformado não derruba mais a conversa); tool desconhecida retorna status vazio em vez de estourar erro.
+
+## Fase 7.1: Hardening Operacional (24h rodando)
+- **Anti-Bypass Premium**: fallback PGRST205 (tabela ausente) agora libera plano `low_ticket` em vez de `premium` — antes qualquer erro de schema dava acesso premium ilimitado a todos.
+- **Reconexão com Backoff**: `whatsapp.js` reconecta com delay exponencial (3s→30s) após quedas, evita loop de crash; contador zerado ao reconectar com sucesso.
+- **Áudio Corrigido**: mimetype da voice note ajustado de `audio/mp4` para `audio/mpeg` (o TTS gera MP3); áudio recebido tem try/catch próprio e arquivo temporário sempre removido (`safeUnlink`), com nome único por timestamp.
+- **Teto de Memória**: Map de sessões limitado a 1000 usuários (descarta o mais antigo), evitando vazamento de memória em execução 24/7.
+- **Entrada Centralizada**: `dotenv/config` importado no topo do `index.js`; processos saem com código 1 em exceções fatais para o PM2 reiniciar limpo.
+- **Gitignore Endurecido**: `.tmp/`, `*.log`, `qrcode.png` e `store-*.json` bloqueados além de `.env` e `auth_info_baileys/`.
+
