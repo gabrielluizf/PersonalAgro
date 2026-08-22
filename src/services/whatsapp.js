@@ -7,6 +7,14 @@ import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCr
 
 const userSessions = new Map();
 const processingUsers = new Set();
+const MAX_SESSIONS = 1000;
+let reconnectAttempts = 0;
+
+function safeUnlink(filePath) {
+    try {
+        fs.unlinkSync(filePath);
+    } catch {}
+}
 
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
@@ -36,12 +44,17 @@ export async function connectToWhatsApp() {
         }
 
         if (connection === 'close') {
-            const shouldReconnect = (lastDisconnect?.error)?.output?.statusCode !== 401; // 401 = Desconectado
+            const statusCode = (lastDisconnect?.error)?.output?.statusCode;
+            const shouldReconnect = statusCode !== 401; // 401 = sessão deslogada
             console.log('Conexão fechada. Reconectando...', shouldReconnect);
             if (shouldReconnect) {
-                connectToWhatsApp();
+                // Backoff progressivo para não martelar o servidor em caso de instabilidade
+                const delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
+                reconnectAttempts++;
+                setTimeout(connectToWhatsApp, delay);
             }
         } else if (connection === 'open') {
+            reconnectAttempts = 0;
             console.log('✅ WhatsApp conectado com sucesso!');
         }
     });
@@ -132,24 +145,28 @@ export async function connectToWhatsApp() {
                 }
             } else if (msgType === 'audioMessage') {
                 console.log('Baixando áudio para transcrição...');
-                const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
-                    logger: console, 
-                    reuploadRequest: sock.updateMediaMessage 
-                });
-                
-                const tmpDir = path.resolve('.tmp');
-                if (!fs.existsSync(tmpDir)) {
-                    fs.mkdirSync(tmpDir);
+                let audioFilePath = null;
+                try {
+                    const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
+                        logger: console, 
+                        reuploadRequest: sock.updateMediaMessage 
+                    });
+                    
+                    const tmpDir = path.resolve('.tmp');
+                    if (!fs.existsSync(tmpDir)) {
+                        fs.mkdirSync(tmpDir);
+                    }
+                    
+                    audioFilePath = path.join(tmpDir, `audio_${whatsappNumber}_${Date.now()}.ogg`);
+                    fs.writeFileSync(audioFilePath, buffer);
+                    
+                    console.log('Transcrevendo áudio...');
+                    textContext = await transcribeAudio(audioFilePath);
+                } catch (e) {
+                    console.error('Erro ao processar áudio:', e);
+                } finally {
+                    if (audioFilePath) safeUnlink(audioFilePath);
                 }
-                
-                const audioFilePath = path.join(tmpDir, `audio_${whatsappNumber}.ogg`);
-                fs.writeFileSync(audioFilePath, buffer);
-                
-                console.log('Transcrevendo áudio...');
-                textContext = await transcribeAudio(audioFilePath);
-                
-                // Limpa o arquivo temporário
-                fs.unlinkSync(audioFilePath);
                 
                 if (!textContext) {
                     await sock.sendMessage(sender, { text: "🌾 Desculpe, não consegui entender o áudio. Pode mandar por escrito?" }, { quoted: msg });
@@ -164,6 +181,11 @@ export async function connectToWhatsApp() {
 
             // Gerencia o histórico do usuário na sessão
             if (!userSessions.has(whatsappNumber)) {
+                // Teto de memória: descarta a sessão mais antiga se passar do limite
+                if (userSessions.size >= MAX_SESSIONS) {
+                    const oldest = userSessions.keys().next().value;
+                    userSessions.delete(oldest);
+                }
                 userSessions.set(whatsappNumber, []);
             }
             const history = userSessions.get(whatsappNumber);
@@ -191,12 +213,12 @@ export async function connectToWhatsApp() {
                 if (audioFilePath) {
                     await sock.sendMessage(sender, { 
                         audio: { url: audioFilePath }, 
-                        mimetype: 'audio/mp4', 
+                        mimetype: 'audio/mpeg', 
                         ptt: true 
                     }, { quoted: msg });
                     
                     // Limpar arquivo temporário de áudio gerado
-                    fs.unlinkSync(audioFilePath);
+                    safeUnlink(audioFilePath);
                 } else {
                     // Fallback para texto se falhar a geração de áudio
                     await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
@@ -204,6 +226,7 @@ export async function connectToWhatsApp() {
             } else {
                 await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
             }
+        }
         } catch (globalError) {
             console.error('Erro global ao processar mensagem:', globalError);
             await sock.sendMessage(sender, { text: "Eita, minha cabeça deu um nó aqui agora com a internet! Pode repetir, por favor?" }, { quoted: msg });
