@@ -15,6 +15,15 @@ export function getCurrentQR() {
     return currentQR;
 }
 
+// O WhatsApp passou a entregar conversas com o JID interno (@lid) em vez do
+// número real. O número verdadeiro vem no remoteJidAlt; usamos ele para o
+// banco de dados e sessões, mas SEMPRE respondemos no endereço original.
+function resolveSenderNumber(msg) {
+    const candidates = [msg.key.remoteJidAlt, msg.key.remoteJid].filter(Boolean);
+    const real = candidates.find(j => j.endsWith('@s.whatsapp.net'));
+    return (real || candidates[0]).split('@')[0];
+}
+
 function safeUnlink(filePath) {
     try {
         fs.unlinkSync(filePath);
@@ -75,9 +84,9 @@ export async function connectToWhatsApp() {
             return;
         }
 
-        // Extrai o número limpo do remetente
+        // Extrai o número limpo do remetente (número real, não LID interno)
         const sender = msg.key.remoteJid;
-        const whatsappNumber = sender.split('@')[0];
+        const whatsappNumber = resolveSenderNumber(msg);
 
         // Anti-spam: ignora se já estiver processando
         if (processingUsers.has(whatsappNumber)) {
