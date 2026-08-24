@@ -210,6 +210,8 @@ Olha o que eu faço por você: analiso FOTO de planta doente, entendo teu ÁUDIO
 
 Manda MENU pra ver tudo quando quiser. Você tem 20 consultas grátis por mês com tudo liberado.
 
+(Seu número é usado só pra te identificar aqui dentro — pra apagar seus dados é só pedir.)
+
 Agora me conta: o que tá pegando na tua lavoura?`;
                 await sendHumanLike(sock, sender, boasVindas, msg);
             }

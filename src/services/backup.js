@@ -35,6 +35,20 @@ export function startBackup() {
             } catch (e) {
                 console.error('Erro na rotação de backups:', e.message);
             }
+
+            // Rotação de logs do PM2 (pm2-logrotate não instala em paths com espaço)
+            try {
+                const logDir = path.join(process.env.USERPROFILE || '', '.pm2', 'logs');
+                const logBot = path.join(logDir, 'personal-agro-out.log');
+                if (fs.existsSync(logBot) && fs.statSync(logBot).size > 20 * 1024 * 1024) {
+                    exec('pm2 flush', (e2) => {
+                        if (e2) console.error('pm2 flush falhou:', e2.message);
+                        else console.log('🧹 Logs do PM2 limpos (passaram de 20MB)');
+                    });
+                }
+            } catch (e) {
+                console.error('Erro ao checar logs:', e.message);
+            }
         });
     }, { timezone: 'America/Sao_Paulo' });
 
