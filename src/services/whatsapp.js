@@ -9,6 +9,11 @@ const userSessions = new Map();
 const processingUsers = new Set();
 const MAX_SESSIONS = 1000;
 let reconnectAttempts = 0;
+let currentQR = null;
+
+export function getCurrentQR() {
+    return currentQR;
+}
 
 function safeUnlink(filePath) {
     try {
@@ -39,6 +44,7 @@ export async function connectToWhatsApp() {
         const { connection, lastDisconnect, qr } = update;
         
         if (qr) {
+            currentQR = qr;
             console.log('Escaneie o QR Code abaixo para conectar:');
             qrcode.generate(qr, { small: true });
         }
@@ -55,6 +61,7 @@ export async function connectToWhatsApp() {
             }
         } else if (connection === 'open') {
             reconnectAttempts = 0;
+            currentQR = null;
             console.log('✅ WhatsApp conectado com sucesso!');
         }
     });
