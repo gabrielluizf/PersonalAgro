@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import Groq from 'groq-sdk';
-import * as googleTTS from 'google-tts-api';
 import dotenv from 'dotenv';
 import { searchMercadoLivre } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
@@ -326,7 +325,7 @@ const TOOLS = [
         type: 'function',
         function: {
             name: 'consultar_clima',
-            description: 'Consulta temperatura atual e previsão para HOJE, AMANHÃ e DEPOIS DE AMANHÃ de uma cidade (mín/máx, condição e chance de chuva de cada dia). Use para qualquer pergunta sobre chuva futura, ex: "vai chover amanhã?".',
+            description: 'Consulta temperatura atual e previsão para 7 DIAS de uma cidade (mín/máx, condição e chance de chuva de cada dia). Use para qualquer pergunta sobre chuva ou tempo futuro, ex: "vai chover amanhã?", "melhor dia da semana pra plantar?".',
             parameters: {
                 type: 'object',
                 properties: {
@@ -548,20 +547,44 @@ export async function transcribeAudio(audioFilePath) {
     }
 }
 
+// TTS gratuito do Google Translate via fetch direto (substitui a lib
+// google-tts-api, que arrastava axios com 2 vulnerabilidades HIGH).
+// Limite de ~200 caracteres por requisição — dividimos em pedaços.
+async function googleTTSFetch(text) {
+    const palavras = text.split(/\s+/);
+    const chunks = [];
+    let atual = '';
+    for (const p of palavras) {
+        if ((atual + ' ' + p).trim().length > 190) {
+            if (atual) chunks.push(atual.trim());
+            atual = p;
+        } else {
+            atual = (atual + ' ' + p).trim();
+        }
+    }
+    if (atual) chunks.push(atual.trim());
+
+    const buffers = [];
+    for (let i = 0; i < chunks.length; i++) {
+        const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=pt&client=tw-ob` +
+            `&q=${encodeURIComponent(chunks[i])}&textlen=${chunks[i].length}` +
+            (chunks.length > 1 ? `&total=${chunks.length}&idx=${i}` : '');
+        const r = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+        });
+        if (!r.ok) throw new Error(`TTS falhou: ${r.status}`);
+        buffers.push(Buffer.from(await r.arrayBuffer()));
+    }
+    return Buffer.concat(buffers);
+}
+
 export async function generateAudioResponse(text) {
     try {
-        const results = await googleTTS.getAllAudioBase64(text, {
-            lang: 'pt',
-            slow: false,
-            host: 'https://translate.google.com',
-            timeout: 10000,
-        });
+        const audio = await googleTTSFetch(text);
 
         const tmpDir = fs.existsSync('.tmp') ? '.tmp' : '.';
         const filePath = `${tmpDir}/response_${Date.now()}.mp3`;
-
-        const buffers = results.map(res => Buffer.from(res.base64, 'base64'));
-        fs.writeFileSync(filePath, Buffer.concat(buffers));
+        fs.writeFileSync(filePath, audio);
 
         return filePath;
     } catch (error) {

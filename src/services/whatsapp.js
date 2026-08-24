@@ -4,6 +4,7 @@ import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whis
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
 import { setProactiveOptin } from './database.js';
+import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
 const userSessions = new Map();
@@ -154,9 +155,22 @@ export async function connectToWhatsApp() {
             }
 
             // Comandos administrativos: sempre funcionam, fora da cota mensal
-            const rawText = (messageContent.conversation || messageContent.extendedTextMessage?.text || '').trim().toUpperCase();
-            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA'].includes(rawText)) {
-                if (rawText === 'MENU' || rawText === 'AJUDA') {
+            const rawText = (messageContent.conversation || messageContent.extendedTextMessage?.text || '').trim();
+
+            // Painel do dono: comandos "/" só respondem pro OWNER_NUMBER
+            const ownerNumber = process.env.OWNER_NUMBER;
+            if (ownerNumber && whatsappNumber === ownerNumber && rawText.startsWith('/')) {
+                console.log(`🔧 Comando admin de ${ownerNumber}: ${rawText}`);
+                const respostaAdmin = await handleAdminCommand(rawText);
+                if (respostaAdmin) {
+                    await sendHumanLike(sock, sender, respostaAdmin, msg);
+                    return;
+                }
+            }
+
+            const comando = rawText.toUpperCase();
+            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA'].includes(comando)) {
+                if (comando === 'MENU' || comando === 'AJUDA') {
                     console.log(`Menu solicitado por ${whatsappNumber}`);
                     const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DE LAVOURA
 📸 Manda FOTO de planta doente que eu diagnostico
@@ -170,7 +184,7 @@ Você tem 20 consultas grátis por mês, com tudo liberado. Agora me conta: o qu
                     await sendHumanLike(sock, sender, menu, msg);
                     return;
                 }
-                const ativando = rawText === 'QUERO AVISO';
+                const ativando = comando === 'QUERO AVISO';
                 await setProactiveOptin(whatsappNumber, ativando);
                 console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
                 const resposta = ativando
@@ -203,10 +217,14 @@ Agora me conta: o que tá pegando na tua lavoura?`;
 
             let textContext = '';
             
+            // Anti-abuso: limita o tamanho do texto (economia de tokens e evita flood de contexto)
+            const MAX_INPUT = 1000;
+            const cortar = (t) => (t && t.length > MAX_INPUT ? t.slice(0, MAX_INPUT) + '... [texto cortado]' : t);
+            
             if (msgType === 'conversation') {
-                textContext = messageContent.conversation;
+                textContext = cortar(messageContent.conversation);
             } else if (msgType === 'extendedTextMessage') {
-                textContext = messageContent.extendedTextMessage.text;
+                textContext = cortar(messageContent.extendedTextMessage.text);
             } else if (msgType === 'imageMessage') {
                 // No modo econômico, análise de foto é exclusividade VIP (pitch direto, sem gastar IA)
                 if (check.degraded) {

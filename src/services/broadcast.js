@@ -42,7 +42,7 @@ export function startBroadcast() {
                         : `${dica} `;
 
                     // Alerta de chuva de amanhã (decisão clássica: pulverizar hoje ou amanhã?)
-                    const amanha = weather.previsao3Dias?.[1];
+                    const amanha = weather.previsaoDias?.[1];
                     let alertaAmanha = '';
                     if (amanha) {
                         const chance = parseInt(amanha.chanceDeChuvaMaxima, 10) || 0;

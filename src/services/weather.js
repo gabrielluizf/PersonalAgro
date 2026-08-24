@@ -29,23 +29,30 @@ async function viaOpenMeteo(city) {
     const geo = await geocodificar(city);
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}` +
         `&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code` +
-        `&timezone=auto&forecast_days=3`;
+        `&timezone=auto&forecast_days=7`;
     const r = await fetch(url);
     if (!r.ok) throw new Error(`Open-Meteo falhou: ${r.status}`);
     const j = await r.json();
 
-    const rotulos = ['hoje', 'amanhã', 'depois de amanhã'];
-    const previsao3Dias = j.daily.time.map((data, i) => ({
-        dia: rotulos[i],
-        data: data,
-        minima: `${Math.round(j.daily.temperature_2m_min[i])}°C`,
-        maxima: `${Math.round(j.daily.temperature_2m_max[i])}°C`,
-        chanceDeChuvaMaxima: `${j.daily.precipitation_probability_max[i] ?? 0}%`,
-        condicao: WMO[j.daily.weather_code[i]] || 'Tempo indefinido'
-    }));
+    const rotulosEspeciais = ['hoje', 'amanhã', 'depois de amanhã'];
+    const previsaoDias = j.daily.time.map((data, i) => {
+        const dataDia = new Date(data + 'T12:00:00');
+        let rotulo = rotulosEspeciais[i];
+        if (!rotulo) {
+            rotulo = dataDia.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'numeric' });
+        }
+        return {
+            dia: rotulo,
+            data: data,
+            minima: `${Math.round(j.daily.temperature_2m_min[i])}°C`,
+            maxima: `${Math.round(j.daily.temperature_2m_max[i])}°C`,
+            chanceDeChuvaMaxima: `${j.daily.precipitation_probability_max[i] ?? 0}%`,
+            condicao: WMO[j.daily.weather_code[i]] || 'Tempo indefinido'
+        };
+    });
 
-    const hoje = previsao3Dias[0];
-    const amanha = previsao3Dias[1];
+    const hoje = previsaoDias[0];
+    const amanha = previsaoDias[1];
 
     return {
         cidade: geo.nome + (geo.uf ? ` (${geo.uf})` : ''),
@@ -53,8 +60,8 @@ async function viaOpenMeteo(city) {
         temperaturaMaximaHoje: hoje.maxima,
         temperaturaMinimaHoje: hoje.minima,
         chanceDeChuva: hoje.chanceDeChuvaMaxima,
-        previsao3Dias: previsao3Dias,
-        resumo: `A temperatura em ${geo.nome} é de ${Math.round(j.current.temperature_2m)}°C (máxima de ${hoje.maxima} e mínima de ${hoje.minima} hoje) com ${hoje.chanceDeChuvaMaxima} de chance de chuva. Amanhã: ${amanha.condicao}, de ${amanha.minima} a ${amanha.maxima}, com até ${amanha.chanceDeChuvaMaxima} de chance de chuva.`
+        previsaoDias: previsaoDias,
+        resumo: `A temperatura em ${geo.nome} é de ${Math.round(j.current.temperature_2m)}°C (máxima de ${hoje.maxima} e mínima de ${hoje.minima} hoje) com ${hoje.chanceDeChuvaMaxima} de chance de chuva. Amanhã: ${amanha.condicao}, de ${amanha.minima} a ${amanha.maxima}, com até ${amanha.chanceDeChuvaMaxima} de chance de chuva. Previsão completa de 7 dias disponível no campo previsaoDias.`
     };
 }
 
@@ -92,8 +99,8 @@ async function viaWttrIn(city) {
         temperaturaMaximaHoje: `${todayWeather.maxtempC}°C`,
         temperaturaMinimaHoje: `${todayWeather.mintempC}°C`,
         chanceDeChuva: `${chanceOfRain}%`,
-        previsao3Dias: previsao3Dias,
-        resumo: `A temperatura em ${city} é de ${currentTemp}°C (máxima de ${todayWeather.maxtempC}°C e mínima de ${todayWeather.mintempC}°C hoje) com ${chanceOfRain}% de chance de chuva. Amanhã: ${amanha.condicao}, de ${amanha.minima} a ${amanha.maxima}°C, com até ${amanha.chanceDeChuvaMaxima} de chance de chuva.`
+        previsaoDias: previsao3Dias,
+        resumo: `A temperatura em ${city} é de ${currentTemp}°C (máxima de ${todayWeather.maxtempC}°C e mínima de ${todayWeather.mintempC}°C hoje) com ${chanceOfRain}% de chance de chuva. Amanhã: ${amanha.condicao}, de ${amanha.minima} a ${amanha.maxima}, com até ${amanha.chanceDeChuvaMaxima} de chance de chuva.`
     };
 }
 
@@ -121,7 +128,7 @@ export async function getWeatherAndRainRisk(city) {
             cidade: city,
             temperaturaAtual: "Desconhecida",
             chanceDeChuva: "Desconhecida",
-            previsao3Dias: [],
+            previsaoDias: [],
             resumo: "Não consegui obter a previsão do tempo no momento."
         };
     }

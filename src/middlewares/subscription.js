@@ -97,15 +97,29 @@ export async function checkMessageLimit(whatsappNumber) {
     }
 
     // E) Cota estourou: MODO SIMPLES — o bot continua respondendo, mas sem os
-    //    recursos premium (foto, áudio, clima, links de compra) e vendendo o VIP
-    return {
-      allowed: true,
-      planType: profile.plan_type || 'low_ticket',
-      degraded: true,
-      remaining: 0,
-      ...baseInfo
-    };
+    //    recursos premium (foto, áudio, clima, links de compra) e vendendo o VIP.
+    //    Teto anti-abuso: no máximo +30 respostas simples por ciclo.
+    const LIMITE_DEGRADADO = FREE_MONTHLY_QUOTA + 30;
+    if (used < LIMITE_DEGRADADO) {
+      await supabase
+        .from('profiles')
+        .update({ messages_used: used + 1 })
+        .eq('whatsapp_number', whatsappNumber);
 
+      return {
+        allowed: true,
+        planType: profile.plan_type || 'low_ticket',
+        degraded: true,
+        remaining: 0,
+        ...baseInfo
+      };
+    }
+
+    // F) Passou do teto do modo simples: bloqueia até o ciclo renovar
+    return {
+      allowed: false,
+      reply: "🌾 Opa! Você usou bastante o Zé Agro este mês, sô 😅 O modo econômico também tem limite. O ciclo renova sozinho em breve — ou vire VIP agora e não passa por isso: R$ 84,99/mês com TUDO ilimitado. Mande MENU pra relembrar o que tem."
+    };
   } catch (err) {
     console.error('Erro no middleware subscription:', err);
     return { allowed: false, reply: "🌾 Opa! Nosso sistema está passando por instabilidades. Retorne em breve." };

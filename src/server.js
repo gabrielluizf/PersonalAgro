@@ -9,8 +9,18 @@ app.get('/ping', (req, res) => {
     res.status(200).send('pong');
 });
 
-// Página com o QR Code do WhatsApp em imagem real (auto-atualiza a cada 40s)
+// Página com o QR Code do WhatsApp em imagem real (auto-atualiza a cada 40s).
+// PROTEGIDA POR TOKEN: quem escanear o QR vincula o número do bot a outro
+// celular (sequestro de sessão). Só o dono, com o QR_TOKEN do .env, pode ver.
 app.get('/qr', async (req, res) => {
+    const token = req.query.token;
+    const esperado = process.env.QR_TOKEN;
+
+    if (!esperado || token !== esperado) {
+        res.status(404).send('Nada por aqui.');
+        return;
+    }
+
     const qr = getCurrentQR();
 
     if (!qr) {
@@ -38,6 +48,11 @@ img{background:#fff;padding:12px;border-radius:12px}</style></head>
 
 export function startServer() {
     app.listen(PORT, () => {
-        console.log(`🌐 Servidor Web Express rodando na porta ${PORT} (Health Check: /ping | QR: /qr)`);
+        console.log(`🌐 Servidor Web Express rodando na porta ${PORT} (Health Check: /ping)`);
+        if (process.env.QR_TOKEN) {
+            console.log(`🔐 QR protegido: /qr?token=${process.env.QR_TOKEN}`);
+        } else {
+            console.log('⚠️ QR_TOKEN não definido no .env — a rota /qr está BLOQUEADA. Defina QR_TOKEN para usar.');
+        }
     });
 }
