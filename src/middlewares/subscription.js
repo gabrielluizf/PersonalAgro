@@ -61,7 +61,9 @@ export async function checkMessageLimit(whatsappNumber) {
 
     const baseInfo = {
       selectedCrop: profile.selected_crop || 'indefinido',
-      userVariety: profile.crop_variety || 'indefinido'
+      userVariety: profile.crop_variety || 'indefinido',
+      city: profile.city || null,
+      notes: profile.notes || null
     };
 
     // C) VIP pago: tudo liberado, sem limite

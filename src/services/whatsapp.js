@@ -3,6 +3,7 @@ import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
+import { setProactiveOptin } from './database.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
 const userSessions = new Map();
@@ -10,9 +11,14 @@ const processingUsers = new Set();
 const MAX_SESSIONS = 1000;
 let reconnectAttempts = 0;
 let currentQR = null;
+let activeSock = null;
 
 export function getCurrentQR() {
     return currentQR;
+}
+
+export function getActiveSock() {
+    return activeSock;
 }
 
 // O WhatsApp passou a entregar conversas com o JID interno (@lid) em vez do
@@ -74,6 +80,7 @@ export async function connectToWhatsApp() {
 
     // Inicializa o socket do Baileys
     const sock = makeWASocket.default ? makeWASocket.default(socketConfig) : makeWASocket(socketConfig);
+    activeSock = sock;
 
     // Salva as credenciais sempre que atualizadas
     sock.ev.on('creds.update', saveCreds);
@@ -126,14 +133,6 @@ export async function connectToWhatsApp() {
         processingUsers.add(whatsappNumber);
 
         try {
-            // Passa o número pela guilhotina (middleware de assinatura)
-            const check = await checkMessageLimit(whatsappNumber);
-
-        if (!check.allowed) {
-            // Bloqueado: responde com o texto vendedor
-            await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
-        } else {
-            // Permitido: repassa para a IA
             // Extrai a mensagem real (lidando com ephemeral, viewOnce e contextInfo)
             let messageContent = msg.message;
             if (messageContent?.ephemeralMessage) {
@@ -153,6 +152,28 @@ export async function connectToWhatsApp() {
             if (msgType === 'senderKeyDistributionMessage' || msgType === 'messageContextInfo') {
                 msgType = Object.keys(messageContent)[1] || msgType;
             }
+
+            // Comandos administrativos: sempre funcionam, fora da cota mensal
+            const rawText = (messageContent.conversation || messageContent.extendedTextMessage?.text || '').trim().toUpperCase();
+            if (rawText === 'QUERO AVISO' || rawText === 'PARAR AVISO') {
+                const ativando = rawText === 'QUERO AVISO';
+                await setProactiveOptin(whatsappNumber, ativando);
+                console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
+                const resposta = ativando
+                    ? "Fechou! 🌅 Vou te mandar o resumo do tempo toda manhã às 6h, com dica pra tua lavoura. Se eu ainda não souber tua cidade, me fala de onde você tá que eu guardo!"
+                    : "Tranquilo, parei os avisos! 👍 Se mudar de ideia é só mandar QUERO AVISO de novo.";
+                await sendHumanLike(sock, sender, resposta, msg);
+                return;
+            }
+
+            // Passa o número pela guilhotina (middleware de assinatura)
+            const check = await checkMessageLimit(whatsappNumber);
+
+        if (!check.allowed) {
+            // Bloqueado: responde com o texto vendedor
+            await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
+        } else {
+            // Permitido: repassa para a IA
 
             let textContext = '';
             
@@ -250,7 +271,7 @@ export async function connectToWhatsApp() {
                 history.shift();
             }
 
-            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true);
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes });
             
             // Adiciona a resposta do bot ao histórico
             history.push({ role: 'assistant', content: aiResponse });

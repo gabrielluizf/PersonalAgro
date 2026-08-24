@@ -78,4 +78,13 @@
 - **Plano VIP Mensal (ciclo renovável)**: coluna `quota_reset_at` em `profiles` (migração `scratch/add_quota_cycle.sql`). Todo usuário ganha 20 consultas/mês com experiência VIP completa; renovado automaticamente a cada 30 dias.
 - **Modo Econômico (degraded)**: cota estourou → bot CONTINUA respondendo em até 2-3 linhas, sem ferramentas (clima/compras/memória), análise de foto vira pitch VIP direto (zero custo de Gemini), resposta de áudio vira texto, e o convite pro Premium (R$ 84,99) entra variado em cada resposta.
 
+## Fase 9: Persona Zé Agro + Proatividade + Memória de Longo Prazo
+- **Persona nomeada (IDENTITY_RULE)**: o bot agora se chama ZÉ AGRO. Nunca se diz IA/bot/assistente virtual; se insistirem, desconversa com humor. Referências: RAImundo (Embrapa), AIrton (Grão Direto), Jão iAGRO — bots de agro com nome próprio engajam mais.
+- **Memória de Longo Prazo**: coluna `notes` em `profiles` + tool `memorizar_nota`. O Zé Agro guarda fatos importantes (plantios, doenças em tratamento, datas) e as 10 anotações mais recentes entram no system prompt de cada conversa.
+- **Cidade Persistente**: coluna `city` + tool `memorizar_cidade`. O Zé Agro salva a cidade sempre que o produtor cita, destravando clima sem repetir pergunta e o aviso diário.
+- **Aviso Matinal Proativo (broadcast.js)**: cron às 06:00 (America/Sao_Paulo) via node-cron. Para cada usuário com opt-in e cidade registrada: clima atual + fase da lua + dica rotativa de manejo (template puro, zero custo de IA). Envios espaçados em 8s (anti-spam).
+- **Comandos Fora da Cota**: `QUERO AVISO` / `PARAR AVISO` ativam/desativam o broadcast e funcionam mesmo com cota esgotada (coluna `proactive_optin`).
+- **Extração Antecipada**: o unwrap de mensagens (ephemeral/viewOnce) subiu para antes da checagem de cota, permitindo os comandos administrativos.
+
+
 
