@@ -24,6 +24,36 @@ function resolveSenderNumber(msg) {
     return (real || candidates[0]).split('@')[0];
 }
 
+function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+}
+
+// Divide textos longos em até 2 partes num fim de frase, como uma pessoa faria
+function splitMessage(text, maxLen = 400) {
+    if (!text || text.length <= maxLen) return [text];
+    const cut = text.lastIndexOf('. ', maxLen);
+    const idx = cut > 150 ? cut + 1 : maxLen;
+    return [text.slice(0, idx).trim(), text.slice(idx).trim()].filter(Boolean);
+}
+
+// Mostra "digitando..." proporcional ao tamanho da resposta antes de enviar
+async function sendHumanLike(sock, sender, text, quotedMsg) {
+    try {
+        const parts = splitMessage(text);
+        for (let i = 0; i < parts.length; i++) {
+            try {
+                await sock.sendPresenceUpdate('composing', sender);
+            } catch {}
+            await sleep(Math.min(3000, 700 + parts[i].length * 10));
+            await sock.sendMessage(sender, { text: parts[i] }, { quoted: quotedMsg });
+            if (i < parts.length - 1) await sleep(600);
+        }
+    } catch (e) {
+        console.error('Erro no envio humanizado, fallback direto:', e.message);
+        await sock.sendMessage(sender, { text }, { quoted: quotedMsg });
+    }
+}
+
 function safeUnlink(filePath) {
     try {
         fs.unlinkSync(filePath);
@@ -131,6 +161,12 @@ export async function connectToWhatsApp() {
             } else if (msgType === 'extendedTextMessage') {
                 textContext = messageContent.extendedTextMessage.text;
             } else if (msgType === 'imageMessage') {
+                // No modo econômico, análise de foto é exclusividade VIP (pitch direto, sem gastar IA)
+                if (check.degraded) {
+                    console.log('Modo econômico: foto recebida, respondendo pitch VIP.');
+                    await sendHumanLike(sock, sender, "Opa, foto chegou! 📸 Só que a análise de imagem virou recurso VIP, sô — seu mês grátis esgotou. O Premium (R$ 84,99/mês) destrava leitura de foto, resposta em áudio e clima na hora. Enquanto isso, me descreve o que você tá vendo na planta que eu ajudo no que der!", msg);
+                    return;
+                }
                 console.log('Baixando imagem para análise...');
                 try {
                     const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
@@ -214,7 +250,7 @@ export async function connectToWhatsApp() {
                 history.shift();
             }
 
-            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber);
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true);
             
             // Adiciona a resposta do bot ao histórico
             history.push({ role: 'assistant', content: aiResponse });
@@ -223,24 +259,25 @@ export async function connectToWhatsApp() {
                 history.shift();
             }
             
-            if (msgType === 'audioMessage') {
+            if (msgType === 'audioMessage' && !check.degraded) {
                 console.log('Gerando áudio de resposta...');
                 const audioFilePath = await generateAudioResponse(aiResponse);
                 if (audioFilePath) {
-                    await sock.sendMessage(sender, { 
-                        audio: { url: audioFilePath }, 
-                        mimetype: 'audio/mpeg', 
-                        ptt: true 
+                    await sock.sendMessage(sender, {
+                        audio: { url: audioFilePath },
+                        mimetype: 'audio/mpeg',
+                        ptt: true
                     }, { quoted: msg });
-                    
+
                     // Limpar arquivo temporário de áudio gerado
                     safeUnlink(audioFilePath);
                 } else {
                     // Fallback para texto se falhar a geração de áudio
-                    await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
+                    await sendHumanLike(sock, sender, aiResponse, msg);
                 }
             } else {
-                await sock.sendMessage(sender, { text: aiResponse }, { quoted: msg });
+                // Modo econômico ou mensagem de texto: resposta em texto humanizada
+                await sendHumanLike(sock, sender, aiResponse, msg);
             }
         }
         } catch (globalError) {

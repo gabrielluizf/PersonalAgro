@@ -69,3 +69,13 @@
 - **Entrada Centralizada**: `dotenv/config` importado no topo do `index.js`; processos saem com código 1 em exceções fatais para o PM2 reiniciar limpo.
 - **Gitignore Endurecido**: `.tmp/`, `*.log`, `qrcode.png` e `store-*.json` bloqueados além de `.env` e `auth_info_baileys/`.
 
+## Fase 8: Humanização + Plano VIP Mensal
+- **Migração de Modelos Groq**: `llama-3.3-70b-versatile` foi descontinuado pela Groq (erro 404 model_not_found — causa real do "erro de nó com a internet"). Migrado para `openai/gpt-oss-120b` (agente principal) e `openai/gpt-oss-20b` (roteador). Whisper-large-v3 mantido. Continua 100% no free tier da Groq.
+- **Retry Transitório**: `generateAgroResponse` tenta 1x novamente (2s) em erros de rede/429/5xx antes de responder erro ao usuário.
+- **Número Real (anti-LID)**: WhatsApp passou a entregar JIDs internos `@lid`; `resolveSenderNumber()` usa `remoteJidAlt` para salvar o número de verdade no banco/sessões, respondendo sempre no endereço original da mensagem.
+- **Estilo Humano (HUMAN_STYLE_RULE)**: prompts proíbem listas/formatação, frases de robô ("Espero ter ajudado"), limitam a 4-5 linhas, espelham o registro do produtor, pedem UMA pergunta de volta quando natural e proíbem repetir abertura entre mensagens seguidas. Inspirado em bots de agro com persona (RAImundo/Embrapa, AIrton/Grão Direto, Jão iAGRO).
+- **Simulação Humana no Envio**: `sendHumanLike()` mostra "digitando..." proporcional ao tamanho da resposta e divide textos >400 chars em 2 mensagens num fim de frase — como uma pessoa digitando no zap.
+- **Plano VIP Mensal (ciclo renovável)**: coluna `quota_reset_at` em `profiles` (migração `scratch/add_quota_cycle.sql`). Todo usuário ganha 20 consultas/mês com experiência VIP completa; renovado automaticamente a cada 30 dias.
+- **Modo Econômico (degraded)**: cota estourou → bot CONTINUA respondendo em até 2-3 linhas, sem ferramentas (clima/compras/memória), análise de foto vira pitch VIP direto (zero custo de Gemini), resposta de áudio vira texto, e o convite pro Premium (R$ 84,99) entra variado em cada resposta.
+
+
