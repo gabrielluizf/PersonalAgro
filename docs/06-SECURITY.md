@@ -6,9 +6,9 @@
 
 | # | Risco | Sev. | Status |
 |---|---|---|---|
-| 1.1 | **Tabela sem RLS** — a falha nº 1 do Supabase (padrão do CVE-2025-48757/escândalo Lovable): com a tabela `profiles` sem RLS, qualquer pessoa com a chave pública lê/escreve TODOS os perfis (números de telefone = PII) | 🔴 | **Usuário rodar `scratch/enable_rls.sql` no SQL Editor** (30s). Sem policies públicas: só a service_role acessa |
+| 1.1 | **Tabela sem RLS** — a falha nº 1 do Supabase (padrão do CVE-2025-48757/escândalo Lovable): com a tabela `profiles` sem RLS, qualquer pessoa com a chave pública lê/escreve TODOS os perfis (números de telefone = PII) | 🔴 | ✅ **FEITO (24/08/2026)** — RLS habilitado via SQL Editor, `rowsecurity=true` confirmado |
 | 1.2 | **service_role no cliente** — bypassa tudo; ~15% dos apps IA têm ela no bundle | 🔴 | ✅ Server-side only. Nunca levar a front/app |
-| 1.3 | **Chaves coladas em chat/prints** — a service_role e senha do banco foram coladas numa conversa (ago/2026) | 🟠 | **Rotacionar** no dashboard (API Keys → rotate). Novas chaves → atualizar `.env` |
+| 1.3 | **Chaves coladas em chat/prints** — service_role, senha do banco e chaves Groq/Gemini coladas numa conversa (ago/2026). Auditoria dos 42 commits confirmou: **nada vazou no GitHub** | 🟠 | Pendência do dono: rotacionar **senha do banco** (prioridade 1, impacto zero no bot) e service_role (prioridade 2, 2min). Groq/Gemini = risco só de queima de cota grátis |
 | 1.4 | Conexão direta `db.*.supabase.co` é IPv6-only | 🔵 | Scripts locais devem usar a API REST ou o pooler (IPv4) |
 | 1.5 | 2FA no painel Supabase | 🟠 | **Ação do usuário**: ativar em Account → Security |
 | 1.6 | Backup: free tier não tem PITR | 🟡 | Migrações versionadas em `scratch/*.sql` compensam parcialmente |
@@ -56,9 +56,10 @@
 
 ## Plano de ação imediato (dono)
 
-1. [ ] **Rodar `scratch/enable_rls.sql` no SQL Editor do Supabase** (30 segundos — fecha a falha crítica 1.1)
-2. [ ] **Rotacionar service_role, senha do banco, GROQ e GEMINI keys** (ficaram expostas em conversa)
-3. [ ] Ativar 2FA no Supabase e no Gmail vinculado
-4. [ ] Definir `QR_TOKEN` forte no `.env` (hoje é um exemplo)
-5. [ ] Nunca compartilhar `auth_info_baileys/` nem `backups/`
-6. [ ] Aquecer o número do bot (volume baixo nas 2 primeiras semanas)
+1. [x] ~~Rodar `scratch/enable_rls.sql` no SQL Editor do Supabase~~ ✅ (24/08/2026)
+2. [ ] **Resetar a senha do banco** (Settings → Database — impacto zero no bot, fecha o maior vazamento)
+3. [ ] Rotacionar service_role (Settings → API) → atualizar `SUPABASE_KEY` no `.env` → `pm2 restart`
+4. [ ] Ativar 2FA no Supabase e no Gmail vinculado
+5. [ ] Definir `QR_TOKEN` forte no `.env` (hoje é um exemplo)
+6. [ ] Nunca compartilhar `auth_info_baileys/` nem `backups/`
+7. [ ] Aquecer o número do bot (volume baixo nas 2 primeiras semanas)
