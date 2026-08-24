@@ -155,7 +155,21 @@ export async function connectToWhatsApp() {
 
             // Comandos administrativos: sempre funcionam, fora da cota mensal
             const rawText = (messageContent.conversation || messageContent.extendedTextMessage?.text || '').trim().toUpperCase();
-            if (rawText === 'QUERO AVISO' || rawText === 'PARAR AVISO') {
+            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA'].includes(rawText)) {
+                if (rawText === 'MENU' || rawText === 'AJUDA') {
+                    console.log(`Menu solicitado por ${whatsappNumber}`);
+                    const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DE LAVOURA
+📸 Manda FOTO de planta doente que eu diagnostico
+🎙️ Manda ÁUDIO falando que eu te entendo e te respondo em áudio
+🌦️ Clima e lua pra plantar: "como tá o tempo em Itaguaru?"
+🛒 Produto com link de compra: "quanto tá o óleo de neem?"
+🌅 Aviso do tempo toda manhã às 6h: mande QUERO AVISO
+💎 VIP R$ 84,99/mês: tudo isso ILIMITADO
+
+Você tem 20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando na tua lavoura?`;
+                    await sendHumanLike(sock, sender, menu, msg);
+                    return;
+                }
                 const ativando = rawText === 'QUERO AVISO';
                 await setProactiveOptin(whatsappNumber, ativando);
                 console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
@@ -173,6 +187,18 @@ export async function connectToWhatsApp() {
             // Bloqueado: responde com o texto vendedor
             await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
         } else {
+            // Lead novo: boas-vindas do Zé Agro antes de responder o que ele pediu
+            if (check.isNew) {
+                console.log(`🎉 Novo lead: ${whatsappNumber} — enviando boas-vindas`);
+                const boasVindas = `Opa, firmeza! 🌾 Aqui é o Zé Agro, teu agrônomo de bolso, direto no zap.
+
+Olha o que eu faço por você: analiso FOTO de planta doente, entendo teu ÁUDIO, digo se é hora de plantar pelo clima e pela lua, e ainda acho o produto que você precisa com link de compra.
+
+Manda MENU pra ver tudo quando quiser. Você tem 20 consultas grátis por mês com tudo liberado.
+
+Agora me conta: o que tá pegando na tua lavoura?`;
+                await sendHumanLike(sock, sender, boasVindas, msg);
+            }
             // Permitido: repassa para a IA
 
             let textContext = '';

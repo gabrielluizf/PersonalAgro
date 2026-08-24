@@ -40,6 +40,8 @@ export async function checkMessageLimit(whatsappNumber) {
         return { allowed: false, reply: "🌾 Opa! Tivemos um problema ao criar seu perfil. Tente novamente mais tarde." };
       }
       profile = newProfile;
+      // Lead novo: dispara a sequência de boas-vindas no whatsapp.js
+      var isNewLead = true;
     }
 
     // B) Renovação do ciclo mensal: passou a data, zera a cota e abre novo ciclo
@@ -63,7 +65,8 @@ export async function checkMessageLimit(whatsappNumber) {
       selectedCrop: profile.selected_crop || 'indefinido',
       userVariety: profile.crop_variety || 'indefinido',
       city: profile.city || null,
-      notes: profile.notes || null
+      notes: profile.notes || null,
+      isNew: isNewLead === true
     };
 
     // C) VIP pago: tudo liberado, sem limite
