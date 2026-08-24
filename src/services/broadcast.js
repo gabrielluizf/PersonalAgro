@@ -41,7 +41,21 @@ export function startBroadcast() {
                         ? `Dica pra tua ${user.selected_crop}: ${dica} `
                         : `${dica} `;
 
-                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}Pra parar os avisos, manda PARAR AVISO.`;
+                    // Alerta de chuva de amanhã (decisão clássica: pulverizar hoje ou amanhã?)
+                    const amanha = weather.previsao3Dias?.[1];
+                    let alertaAmanha = '';
+                    if (amanha) {
+                        const chance = parseInt(amanha.chanceDeChuvaMaxima, 10) || 0;
+                        if (chance >= 60) {
+                            alertaAmanha = `⚠️ Amanhã aperta: ${amanha.chanceDeChuvaMaxima} de chuva (${amanha.condicao}). Se for pulverizar, corre hoje! `;
+                        } else if (chance >= 30) {
+                            alertaAmanha = `Amanhã tem ${amanha.chanceDeChuvaMaxima} de chance de chuva. `;
+                        } else {
+                            alertaAmanha = `Amanhã segue seco (${amanha.chanceDeChuvaMaxima} de chuva). `;
+                        }
+                    }
+
+                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${alertaAmanha}${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}Pra parar os avisos, manda PARAR AVISO.`;
 
                     const jid = `${user.whatsapp_number}@s.whatsapp.net`;
                     await sock.sendMessage(jid, { text: texto });

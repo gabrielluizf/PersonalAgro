@@ -326,7 +326,7 @@ const TOOLS = [
         type: 'function',
         function: {
             name: 'consultar_clima',
-            description: 'Consulta a temperatura atual e a probabilidade de chuva para uma determinada cidade.',
+            description: 'Consulta temperatura atual e previsão para HOJE, AMANHÃ e DEPOIS DE AMANHÃ de uma cidade (mín/máx, condição e chance de chuva de cada dia). Use para qualquer pergunta sobre chuva futura, ex: "vai chover amanhã?".',
             parameters: {
                 type: 'object',
                 properties: {
