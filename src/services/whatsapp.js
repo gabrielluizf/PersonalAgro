@@ -207,15 +207,23 @@ export async function connectToWhatsApp() {
             // Lead novo: boas-vindas do Zé Agro antes de responder o que ele pediu
             if (check.isNew) {
                 console.log(`🎉 Novo lead: ${whatsappNumber} — enviando boas-vindas`);
-                const boasVindas = `Opa, firmeza! 🌾 Aqui é o Zé Agro, teu agrônomo de bolso, direto no zap.
+                const boasVindas = `Opa, firmeza! 🌾 Eu sou o *Zé Agro*, teu agrônomo de bolso — e olha o que eu faço por você direto aqui no zap:
 
-Olha o que eu faço por você: analiso FOTO de planta doente, entendo teu ÁUDIO, digo se é hora de plantar pelo clima e pela lua, e ainda acho o produto que você precisa com link de compra.
+📸 *Manda uma FOTO* da planta doente → eu digo o que é e como resolver
+🎙️ *Manda um ÁUDIO* → eu te escuto e te respondo falando
+🌦️ *Clima com 7 dias de previsão* + a fase da lua certa pra plantar
+💰 *Preço da CEASA* na hora: "quanto tá o tomate?"
+🐄 *Gado de corte e leite*: carrapato, pastagem, ordenha, raças
+💳 *Crédito Pronaf*: te explico as linhas e o que o banco pede
+🛒 *Acho o produto* que você precisa com link de compra
+🌅 *Aviso matinal* com o tempo do teu lado: mande QUERO AVISO
 
-Manda MENU pra ver tudo quando quiser. Você tem 20 consultas grátis por mês com tudo liberado.
+Tudo isso com *20 consultas grátis por mês*, com tudo liberado. Passou disso eu continuo te ajudando no modo básico — ou vira *VIP* (R$ 84,99/mês) e não passa perrengue.
 
-(Seu número é usado só pra te identificar aqui dentro — pra apagar seus dados é só pedir.)
+Manda *MENU* quando quiser rever tudo.
+(Seu número fica só pra te identificar aqui — pra apagar seus dados é só pedir.)
 
-Agora me conta: o que tá pegando na tua lavoura?`;
+Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                 await sendHumanLike(sock, sender, boasVindas, msg);
             }
             // Permitido: repassa para a IA
