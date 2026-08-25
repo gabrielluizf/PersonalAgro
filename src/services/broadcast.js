@@ -42,7 +42,8 @@ export function startBroadcast() {
                         : `${dica} `;
 
                     // Alerta de chuva de amanhã (decisão clássica: pulverizar hoje ou amanhã?)
-                    const amanha = weather.previsaoDias?.[1];
+                    const dias = weather.previsaoDias || [];
+                    const amanha = dias[1];
                     let alertaAmanha = '';
                     if (amanha) {
                         const chance = parseInt(amanha.chanceDeChuvaMaxima, 10) || 0;
@@ -55,7 +56,26 @@ export function startBroadcast() {
                         }
                     }
 
-                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${alertaAmanha}${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}Pra parar os avisos, manda PARAR AVISO.`;
+                    // Alerta de GEADA (mínima ≤5°C nos próximos 2 dias)
+                    let alertaGeada = '';
+                    for (const d of dias.slice(0, 2)) {
+                        const min = parseInt((d.minima || '').replace('°C', ''), 10);
+                        if (!isNaN(min) && min <= 5) {
+                            alertaGeada = `🥶 ALERTA DE FRIO: mínima de ${d.minima} ${d.dia} — protege mudas e hortaliças, molha o solo no fim da tarde e cobre o que der! `;
+                            break;
+                        }
+                    }
+
+                    // Alerta de VERANICO (3 dias seguidos com <30% de chuva)
+                    let alertaVeranico = '';
+                    if (dias.length >= 3) {
+                        const chances = dias.slice(0, 3).map(d => parseInt((d.chanceDeChuvaMaxima || '').replace('%', ''), 10) || 0);
+                        if (chances.every(c => c < 30)) {
+                            alertaVeranico = `🏜️ Seca vindo: 3 dias seguidos sem chuva boa — se tiver irrigação, programa; se não, rega as mudas de manhãzinha. `;
+                        }
+                    }
+
+                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${alertaAmanha}${alertaGeada}${alertaVeranico}${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}Pra parar os avisos, manda PARAR AVISO.`;
 
                     const jid = `${user.whatsapp_number}@s.whatsapp.net`;
                     await sock.sendMessage(jid, { text: texto });

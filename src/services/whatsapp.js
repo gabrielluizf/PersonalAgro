@@ -172,15 +172,18 @@ export async function connectToWhatsApp() {
             if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA'].includes(comando)) {
                 if (comando === 'MENU' || comando === 'AJUDA') {
                     console.log(`Menu solicitado por ${whatsappNumber}`);
-                    const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DE LAVOURA
-📸 Manda FOTO de planta doente que eu diagnostico
-🎙️ Manda ÁUDIO falando que eu te entendo e te respondo em áudio
-🌦️ Clima e lua pra plantar: "como tá o tempo em Itaguaru?"
+                    const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DO CAMPO
+📸 Manda FOTO de planta doente ou animal ferido que eu analiso
+🎙️ Manda ÁUDIO falando que eu te entendo e respondo em áudio
+🌦️ Clima 7 dias e lua pra plantar: "vai chover amanhã em Itaguaru?"
+💰 Cotação CEASA de hoje: "quanto tá o tomate?"
+🐄 Gado de corte e leite: carrapato, pastagem, ordenha, raças
+💳 Crédito Pronaf: te explico as linhas e o que o banco pede
 🛒 Produto com link de compra: "quanto tá o óleo de neem?"
 🌅 Aviso do tempo toda manhã às 6h: mande QUERO AVISO
 💎 VIP R$ 84,99/mês: tudo isso ILIMITADO
 
-Você tem 20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando na tua lavoura?`;
+20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando aí?`;
                     await sendHumanLike(sock, sender, menu, msg);
                     return;
                 }
