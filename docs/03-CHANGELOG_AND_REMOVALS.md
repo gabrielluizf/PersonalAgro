@@ -86,5 +86,17 @@
 - **Comandos Fora da Cota**: `QUERO AVISO` / `PARAR AVISO` ativam/desativam o broadcast e funcionam mesmo com cota esgotada (coluna `proactive_optin`).
 - **Extração Antecipada**: o unwrap de mensagens (ephemeral/viewOnce) subiu para antes da checagem de cota, permitindo os comandos administrativos.
 
+## Fase 10: Expansão de Mercado (pesquisa de dores ago/2026)
+Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação técnica; Embrapa: 4 milhões de produtores sem acesso à informação).
+- **Agente BOI (Pecuária de Corte e Leite)**: dossiê `gado_corte_leite.md` (raças, pastagens, mineralização, carrapato com rotação de princípio ativo, calendário sanitário, mastite, proteinado, GTA). Roteamento por keywords de pecuária; "variedade" = raça (Nelore, Girolando...). Gemini já analisa foto de animal sem mudança de código.
+- **Assistente PRONAF**: dossiê `pronaf_credito.md` com linhas do Plano Safra 2026/27 (Microcrédito, Mulher, Jovem, Agroecologia 1%), checklist CAF/CAR/projeto técnico e honestidade de limites ("quem aprova é o banco").
+- **Cotação CEASA (`market.js`)**: scraping tolerante da página oficial CEASA-PR (latin1, 5 praças), busca difusa por produto, cache 12h. **Tendência ↑↓%**: fechamento diário salvo em `data/precos_anteriores.json` (fora do git) e comparado no dia seguinte. Tool `consultar_preco_ceasa` com handler.
+- **TRUST_RULE (anti-alucinação)**: citar fonte Embrapa/CEASA, admitir quando não sabe, NUNCA inventar dose de defensivo/vacina, off-label é crime, caso grave → Emater/técnico presencial.
+- **Alertas severos no broadcast**: geada (mín ≤5°C em 2 dias), veranico (3 dias <30% de chuva), além do alerta de chuva de amanhã.
+- **Dicas por perfil**: broadcast escolhe entre DICAS (lavoura) e DICAS_GADO conforme a cultura registrada do usuário.
+- **Boas-vindas vitrine**: card de onboarding com todas as funções em negrito do WhatsApp (*renderiza no app*), cota grátis e pitch do VIP.
+- **Correções**: parser da CEASA (embalagem minúscula quebrava o regex), `data/` fora do git.
+
+
 
 

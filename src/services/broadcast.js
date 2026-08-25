@@ -15,6 +15,24 @@ const DICAS = [
     "Vento forte seco resseca folha nova: se for o caso, molha a área cedo pra segurar a umidade."
 ];
 
+// Dicas pra quem cria gado
+const DICAS_GADO = [
+    "Confere o cocho de sal mineral hoje — vazio ou molhado é boi ficando fraco sem você ver.",
+    "Olha o carrapato entre as pernas e dentro da orelha do bicho — se tá pipocando, hora do banho.",
+    "Água limpa e cheia é meio boi: vaca leiteira bebe até 100 litros por dia no calor.",
+    "Capim passando do ponto vira palha — roça antes de florar pra manter o valor do pasto.",
+    "Vaca parida e bezerra de lado: separa o lote pra não ter perda na confusão do trato.",
+    "Confere o peso antes de vender: boi vendido no olho é dinheiro deixado no curral.",
+    "Domingo também é dia de caminhar no pasto — 15 minutos observando o rebanho valem ouro."
+];
+
+function escolherDica(selectedCrop) {
+    const dia = new Date().getDate();
+    const criaGado = selectedCrop && /gad|boi|vac|leit|pecu/i.test(selectedCrop);
+    const lista = criaGado ? DICAS_GADO : DICAS;
+    return lista[dia % lista.length];
+}
+
 export function startBroadcast() {
     cron.schedule('0 6 * * *', async () => {
         const sock = getActiveSock();
@@ -32,11 +50,11 @@ export function startBroadcast() {
 
             console.log(`📣 Broadcast matinal para ${users.length} usuário(s)...`);
             const lua = getMoonPhase();
-            const dica = DICAS[new Date().getDate() % DICAS.length];
 
             for (const user of users) {
                 try {
                     const weather = await getWeatherAndRainRisk(user.city);
+                    const dica = escolherDica(user.selected_crop);
                     const cultura = user.selected_crop && user.selected_crop !== 'indefinido'
                         ? `Dica pra tua ${user.selected_crop}: ${dica} `
                         : `${dica} `;
