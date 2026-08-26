@@ -1,31 +1,45 @@
 /**
- * Busca de produtos via DuckDuckGo HTML.
- * Rate limitado a 1 busca por 60s pra não levar CAPTCHA.
- * Retorna links reais — o produtor clica e vê preço na hora.
- * SEMPRE com fonte verificável (nunca inventamos link nem preço).
+ * Busca de produtos — duas camadas:
+ * 1. Catálogo curado (offline, instantâneo) — 30+ produtos agro mais buscados
+ * 2. Brave Search API (free tier, 2000 buscas/mês) — pra produtos fora do catálogo
+ * 3. URL de busca construída (honesto, clicável) — último recurso
+ *
+ * NUNCA inventa link nem preço — sempre com fonte verificável.
  */
 
-const DDG_URL = 'https://html.duckduckgo.com/html/';
-const HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9',
-    'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8',
-    'Referer': 'https://duckduckgo.com/'
-};
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 
-let lastSearchTime = 0;
-const MIN_INTERVAL_MS = 60_000; // 1 busca por minuto
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Carrega catálogo (funciona offline, zero custo)
+let CATALOGO = {};
+try {
+    const raw = readFileSync(join(__dirname, '..', 'config', 'product_catalog.json'), 'utf-8');
+    CATALOGO = JSON.parse(raw);
+} catch (e) {
+    console.error('⚠️ Catálogo de produtos não encontrado:', e.message);
+}
+
+const BRAVE_API_KEY = process.env.BRAVE_API_KEY || '';
+const BRAVE_URL = 'https://api.search.brave.com/res/v1/web/search';
 
 function normalizeQuery(raw) {
     return raw
         .toLowerCase()
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/\b(nem|neem)\b/g, 'neem')
-        .replace(/\b(pulver)\b/g, 'pulverizacao')
-        .replace(/\b(adubo|fertil)\b/g, 'fertilizante')
+        .replace(/\b(pulver)\b/g, 'pulverizador costal')
+        .replace(/\b(adubo|fertil)\b/g, 'adubo npk')
         .replace(/\b(matar|matO|capina)\b/g, 'herbicida')
-        .replace(/\b(drip|gotej)\b/g, 'irrigacao gotejamento')
-        .replace(/\b(bomba\b.*(?:agua|irrigac))/g, 'bomba irrigacao')
+        .replace(/\b(drip|gotej)\b/g, 'gotejamento')
+        .replace(/\b(bomba\b.*(?:agua|irrigac))/g, 'bomba de irrigacao')
+        .replace(/\b(ra\b.*(?:boi|vaca|gado|bovina))/g, 'ra ox')
+        .replace(/\b(sal mineral|suplemento mineral)/g, 'sal mineral')
+        .replace(/\b(carrapato|carrapaticida)/g, 'carrapaticida')
+        .replace(/\b(glyphosate|glifosato)/g, 'herbicida glyphosate')
         .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -41,108 +55,149 @@ function detectarMarketplace(url) {
     catch { return 'Loja'; }
 }
 
-function extrairResultados(html) {
-    const allResults = [...html.matchAll(
-        /class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g
-    )];
+/**
+ * Camada 1: Busca no catálogo curado (instantâneo, offline).
+ */
+function buscarNoCatalogo(query) {
+    const normalizada = normalizeQuery(query);
 
-    const produtos = [];
-    const seen = new Set();
-
-    for (const m of allResults) {
-        const rawUrl = m[1];
-        const titleHtml = m[2];
-
-        let link;
-        if (rawUrl.includes('uddg=')) {
-            link = decodeURIComponent(rawUrl.split('uddg=')[1].split('&')[0]);
-        } else {
-            link = rawUrl;
-        }
-
-        // Pula anúncios DDG
-        if (link.includes('duckduckgo.com/y.js') || link.includes('ad_domain')) continue;
-
-        // Pula blogs/artigos
-        if (/\/(blog|onde-comprar|analise|review|dicas|guia|tutorial)\//i.test(link)) continue;
-
-        const key = link.replace(/^https?:\/\//, '').split('?')[0];
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const titulo = titleHtml.replace(/<[^>]*>/g, '').trim();
-        if (!titulo || titulo.length < 5) continue;
-
-        produtos.push({
-            nome: titulo,
-            link,
-            marketplace: detectarMarketplace(link)
-        });
+    // Busca exata primeiro
+    if (CATALOGO[normalizada]) {
+        const item = CATALOGO[normalizada];
+        return {
+            nome: item.nome,
+            categoria: item.categoria,
+            links: item.links,
+            dica: item.dica,
+            fonte: 'catálogo'
+        };
     }
 
-    return produtos;
+    // Busca parcial (chave contém a query ou vice-versa)
+    for (const [chave, item] of Object.entries(CATALOGO)) {
+        if (chave.includes(normalizada) || normalizada.includes(chave)) {
+            return {
+                nome: item.nome,
+                categoria: item.categoria,
+                links: item.links,
+                dica: item.dica,
+                fonte: 'catálogo'
+            };
+        }
+    }
+
+    // Busca por categoria
+    for (const [chave, item] of Object.entries(CATALOGO)) {
+        if (item.categoria && normalizada.includes(item.categoria)) {
+            return {
+                nome: item.nome,
+                categoria: item.categoria,
+                links: item.links,
+                dica: item.dica,
+                fonte: 'catálogo'
+            };
+        }
+    }
+
+    return null;
 }
 
-export async function searchProduto(rawQuery, limit = 3) {
-    const query = normalizeQuery(rawQuery);
-    if (!query || query.length < 2) return [];
-
-    // Rate limiter — 1 busca por 60s
-    const agora = Date.now();
-    if (agora - lastSearchTime < MIN_INTERVAL_MS) {
-        console.log('🔍 Busca: rate limit (aguarde 60s entre buscas)');
-        return [];
-    }
-    lastSearchTime = agora;
+/**
+ * Camada 2: Brave Search API (free tier: 2000 buscas/mês).
+ */
+async function buscarNoBrave(query) {
+    if (!BRAVE_API_KEY) return null;
 
     try {
-        // Busca primária: "comprar [query]"
-        const searchUrl = `${DDG_URL}?q=${encodeURIComponent('comprar ' + query)}`;
-        const resp = await fetch(searchUrl, {
-            method: 'GET',
-            headers: HEADERS
+        const resp = await fetch(`${BRAVE_URL}?q=${encodeURIComponent('comprar ' + query)}&count=5&search_lang=pt-br&country=br`, {
+            headers: {
+                'Accept': 'application/json',
+                'Accept-Encoding': 'gzip',
+                'X-Subscription-Token': BRAVE_API_KEY
+            }
         });
 
-        if (resp.status === 202) {
-            // CAPTCHA detectado — retorna vazio (LLM lida honestamente)
-            console.log('🔍 Busca: CAPTCHA do DDG — tente novamente em 1 min');
-            return [];
-        }
-
         if (!resp.ok) {
-            console.error(`🔍 Busca DDG HTTP ${resp.status}`);
-            return [];
+            console.error(`Brave API ${resp.status}`);
+            return null;
         }
 
-        const html = await resp.text();
-        let produtos = extrairResultados(html);
+        const data = await resp.json();
+        const results = data.web?.results || [];
 
-        // Se primária não achou, tenta sem "comprar"
-        if (produtos.length === 0) {
-            await new Promise(r => setTimeout(r, 3000));
-            const resp2 = await fetch(`${DDG_URL}?q=${encodeURIComponent(query)}`, {
-                method: 'GET', headers: HEADERS
-            });
-            if (resp2.ok && resp2.status !== 202) {
-                const html2 = await resp2.text();
-                produtos = extrairResultados(html2);
-            }
-        }
+        if (results.length === 0) return null;
 
-        const resultado = produtos.slice(0, limit);
-        console.log(`🔍 Busca: ${resultado.length} produto(s) pra "${rawQuery}"`);
-        return resultado;
+        const produtos = results
+            .filter(r => r.url && !r.url.includes('youtube.com'))
+            .slice(0, 3)
+            .map(r => ({
+                nome: r.title?.replace(/<[^>]*>/g, '').trim() || '',
+                link: r.url,
+                marketplace: detectarMarketplace(r.url),
+                snippet: r.description?.replace(/<[^>]*>/g, '').trim() || ''
+            }));
+
+        console.log(`🔍 Brave: ${produtos.length} resultado(s) pra "${query}"`);
+        return produtos;
 
     } catch (err) {
-        console.error('Erro na busca de produto:', err.message);
-        return [];
+        console.error('Erro Brave API:', err.message);
+        return null;
     }
 }
 
+/**
+ * Camada 3: URL de busca construída (honesto — o produtor clica e vê).
+ */
+function construirURLs(query) {
+    const q = encodeURIComponent(query);
+    return [
+        { nome: `Buscar "${query}" no Mercado Livre`, link: `https://lista.mercadolivre.com.br/${q.replace(/%20/g, '-')}`, marketplace: 'Mercado Livre' },
+        { nome: `Buscar "${query}" no Agrofy`, link: `https://www.agrofy.com.br/busca?q=${q}`, marketplace: 'Agrofy' }
+    ];
+}
+
+/**
+ * Função principal — busca em camadas com fallback inteligente.
+ */
+export async function searchProduto(rawQuery, limit = 3) {
+    if (!rawQuery || rawQuery.length < 2) return [];
+
+    // Camada 1: Catálogo curado (instantâneo)
+    const catalogo = buscarNoCatalogo(rawQuery);
+    if (catalogo) {
+        console.log(`📦 Catálogo: "${catalogo.nome}" (${catalogo.fonte})`);
+        return catalogo.links.slice(0, limit).map(l => ({
+            nome: catalogo.nome,
+            link: l.url,
+            marketplace: l.loja,
+            dica: catalogo.dica
+        }));
+    }
+
+    // Camada 2: Brave Search API
+    const brave = await buscarNoBrave(rawQuery);
+    if (brave && brave.length > 0) {
+        return brave.slice(0, limit);
+    }
+
+    // Camada 3: URLs construídas (honesto)
+    console.log(`🔗 URLs construídas pra "${rawQuery}"`);
+    return construirURLs(rawQuery).slice(0, limit);
+}
+
+/**
+ * Formata resultados pro WhatsApp.
+ * Inclui dica do catálogo quando disponível (diferencial de valor).
+ */
 export function formatarProdutos(produtos) {
     if (!produtos || produtos.length === 0) return null;
 
-    return produtos.map((p, i) =>
-        `*${i + 1}. ${p.nome}*\n🏪 ${p.marketplace}\n🔗 ${p.link}`
-    ).join('\n\n');
+    const linhas = produtos.map((p, i) => {
+        let texto = `*${i + 1}. ${p.nome}*\n🏪 ${p.marketplace}\n🔗 ${p.link}`;
+        if (p.dica) texto += `\n💡 *Dica:* ${p.dica}`;
+        return texto;
+    });
+
+    return linhas.join('\n\n');
 }
