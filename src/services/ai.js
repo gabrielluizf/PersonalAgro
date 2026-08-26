@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import Groq from 'groq-sdk';
 import dotenv from 'dotenv';
-import { searchMercadoLivre } from './shopping.js';
+import { searchProduto, formatarProdutos } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
 import { salvarCulturaEVariedade, salvarCidade, salvarNota } from './database.js';
 import { consultarPrecoCeasa } from './market.js';
@@ -310,7 +310,7 @@ ${moonKnowledge}
 
 ${LINK_RULE}
 
-Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRADUZA esse diagnóstico para uma linguagem simples e explique como resolver e busque os produtos necessários no Mercado Livre. NUNCA fale o nome científico em latim pro produtor.
+Se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico da conversa, TRADUZA esse diagnóstico para uma linguagem simples e explique como resolver e busque os produtos necessários no marketplace de agro. NUNCA fale o nome científico em latim pro produtor.
 
 ${SAFETY_RULE}
 
@@ -337,13 +337,13 @@ const TOOLS = [
         type: 'function',
         function: {
             name: 'buscar_produto_real',
-            description: 'Busca produtos agrícolas (químicos, biológicos, insumos) no Mercado Livre para retornar links e preços reais.',
+            description: 'Busca produtos no Agrofy (maior marketplace do agro no Brasil) — retorna nome, preço, loja, cidade e link real. Use quando o usuário quer comprar, pede link, ou quando fizer sentido oferecer onde encontrar o insumo/agrotóxico/ferramenta mencionado.',
             parameters: {
                 type: 'object',
                 properties: {
                     query: {
                         type: 'string',
-                        description: "O termo de busca. DEVE SER um nome comercial comum, simples e popular (ex: 'oleo de neem', 'armadilha amarela insetos', 'adubo npk 10 10 10'). NUNCA use nomes científicos ou princípios ativos complexos."
+                        description: "Produto em português simples e popular (ex: 'oleo de neem', 'adubo npk 10 10 10', 'bomba irrigacao drip'). NUNCA use nomes científicos."
                     }
                 },
                 required: ['query']
@@ -492,17 +492,18 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                 const args = safeParseArgs(toolCall.function.arguments);
 
                 if (toolCall.function.name === 'buscar_produto_real') {
-                    console.log(`Buscando no ML por: ${args.query}`);
-                    const searchResults = await searchMercadoLivre(args.query);
+                    console.log(`🔍 Buscando no Agrofy: ${args.query}`);
+                    const produtos = await searchProduto(args.query);
+                    const textoFormatado = formatarProdutos(produtos, args.query);
 
-                    if (searchResults.length > 0) {
-                        linksInjetados += `\n\n🛒 Link seguro para compra (${searchResults[0].titulo}): ${searchResults[0].link_exato}`;
+                    if (textoFormatado) {
+                        linksInjetados += `\n\n🛒 Onde comprar:\n${textoFormatado}`;
                     }
 
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: JSON.stringify(searchResults)
+                        content: textoFormatado || `Nenhum produto encontrado no Agrofy para "${args.query}". Responda com sugestão de nome/composição pro produtor buscar sozinho.`
                     });
                 } else if (toolCall.function.name === 'consultar_clima') {
                     console.log(`Buscando clima para: ${args.cidade}`);
