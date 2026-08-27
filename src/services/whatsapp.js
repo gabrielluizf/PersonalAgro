@@ -330,8 +330,29 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
 
             const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes });
             
-            // Adiciona a resposta do bot ao histórico
-            history.push({ role: 'assistant', content: aiResponse });
+            // Extrai imagem de produto (marcador [PRODUCT_IMAGE:url])
+            let productImage = null;
+            let cleanResponse = aiResponse;
+            const imageMatch = aiResponse.match(/\[PRODUCT_IMAGE:(https?:\/\/[^\]]+)\]/);
+            if (imageMatch) {
+                productImage = imageMatch[1];
+                cleanResponse = aiResponse.replace(/\[PRODUCT_IMAGE:[^\]]+\]\n?/g, '').trim();
+            }
+
+            // Envia imagem do produto PRIMEIRO (se disponível)
+            if (productImage) {
+                try {
+                    await sock.sendMessage(sender, {
+                        image: { url: productImage },
+                        caption: '📸 Produto encontrado:'
+                    }, { quoted: msg });
+                } catch (imgErr) {
+                    console.log('⚠️ Erro ao enviar imagem do produto:', imgErr.message);
+                }
+            }
+            
+            // Adiciona a resposta do bot ao histórico (sem o marcador de imagem)
+            history.push({ role: 'assistant', content: cleanResponse });
             
             if (history.length > 10) {
                 history.shift();
@@ -351,11 +372,11 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                     safeUnlink(audioFilePath);
                 } else {
                     // Fallback para texto se falhar a geração de áudio
-                    await sendHumanLike(sock, sender, aiResponse, msg);
+                    await sendHumanLike(sock, sender, cleanResponse, msg);
                 }
             } else {
                 // Modo econômico ou mensagem de texto: resposta em texto humanizada
-                await sendHumanLike(sock, sender, aiResponse, msg);
+                await sendHumanLike(sock, sender, cleanResponse, msg);
             }
         }
         } catch (globalError) {

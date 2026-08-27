@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import Groq from 'groq-sdk';
 import dotenv from 'dotenv';
-import { searchProduto, formatarProdutos } from './shopping.js';
+import { searchProduto, formatarProdutos, getMelhorImagem } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
 import { salvarCulturaEVariedade, salvarCidade, salvarNota } from './database.js';
 import { consultarPrecoCeasa } from './market.js';
@@ -492,18 +492,22 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                 const args = safeParseArgs(toolCall.function.arguments);
 
                 if (toolCall.function.name === 'buscar_produto_real') {
-                    console.log(`🔍 Buscando no Agrofy: ${args.query}`);
+                    console.log(`🔍 Buscando produto: ${args.query}`);
                     const produtos = await searchProduto(args.query);
-                    const textoFormatado = formatarProdutos(produtos, args.query);
+                    const textoFormatado = formatarProdutos(produtos);
+                    const imagem = getMelhorImagem(produtos);
 
                     if (textoFormatado) {
                         linksInjetados += `\n\n🛒 Onde comprar:\n${textoFormatado}`;
                     }
 
+                    // Marca imagem pro whatsapp.js enviar como foto
+                    const imageMarker = imagem ? `\n[PRODUCT_IMAGE:${imagem}]\n` : '';
+
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: textoFormatado || `Nenhum produto encontrado no Agrofy para "${args.query}". Responda com sugestão de nome/composição pro produtor buscar sozinho.`
+                        content: imageMarker + (textoFormatado || `Nenhum produto encontrado para "${args.query}". Responda com sugestão de nome/composição pro produtor buscar sozinho.`)
                     });
                 } else if (toolCall.function.name === 'consultar_clima') {
                     console.log(`Buscando clima para: ${args.cidade}`);

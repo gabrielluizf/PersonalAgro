@@ -1,10 +1,10 @@
 /**
- * Busca de produtos — duas camadas:
- * 1. Catálogo curado (offline, instantâneo) — 30+ produtos agro mais buscados
- * 2. Brave Search API (free tier, 2000 buscas/mês) — pra produtos fora do catálogo
- * 3. URL de busca construída (honesto, clicável) — último recurso
+ * Busca de produtos — 3 camadas + IMAGEM:
+ * 1. Catálogo curado (offline, instantâneo) — com imagem representativa
+ * 2. Brave Search API (free tier) — extrai thumbnail real
+ * 3. URLs construídas (honesto) — último recurso
  *
- * NUNCA inventa link nem preço — sempre com fonte verificável.
+ * Cada resultado tem campo `imagem` (URL) pra enviar no WhatsApp.
  */
 
 import { readFileSync } from 'fs';
@@ -14,7 +14,6 @@ import { dirname, join } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Carrega catálogo (funciona offline, zero custo)
 let CATALOGO = {};
 try {
     const raw = readFileSync(join(__dirname, '..', 'config', 'product_catalog.json'), 'utf-8');
@@ -56,55 +55,44 @@ function detectarMarketplace(url) {
 }
 
 /**
- * Camada 1: Busca no catálogo curado (instantâneo, offline).
+ * Busca imagem de produto ML via og:image (funciona com User-Agent de bot).
  */
+async function fetchMLImage(url) {
+    try {
+        const resp = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+            redirect: 'follow'
+        });
+        if (!resp.ok) return null;
+        const html = await resp.text();
+        const match = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/);
+        return match ? match[1] : null;
+    } catch { return null; }
+}
+
+// --- CAMADA 1: CATÁLOGO CURADO ---
+
 function buscarNoCatalogo(query) {
     const normalizada = normalizeQuery(query);
 
-    // Busca exata primeiro
-    if (CATALOGO[normalizada]) {
-        const item = CATALOGO[normalizada];
-        return {
-            nome: item.nome,
-            categoria: item.categoria,
-            links: item.links,
-            dica: item.dica,
-            fonte: 'catálogo'
-        };
-    }
+    // Busca exata
+    if (CATALOGO[normalizada]) return CATALOGO[normalizada];
 
-    // Busca parcial (chave contém a query ou vice-versa)
+    // Busca parcial
     for (const [chave, item] of Object.entries(CATALOGO)) {
-        if (chave.includes(normalizada) || normalizada.includes(chave)) {
-            return {
-                nome: item.nome,
-                categoria: item.categoria,
-                links: item.links,
-                dica: item.dica,
-                fonte: 'catálogo'
-            };
-        }
+        if (chave.includes(normalizada) || normalizada.includes(chave)) return item;
     }
 
     // Busca por categoria
     for (const [chave, item] of Object.entries(CATALOGO)) {
-        if (item.categoria && normalizada.includes(item.categoria)) {
-            return {
-                nome: item.nome,
-                categoria: item.categoria,
-                links: item.links,
-                dica: item.dica,
-                fonte: 'catálogo'
-            };
-        }
+        if (item.categoria && normalizada.includes(item.categoria)) return item;
     }
 
     return null;
 }
 
-/**
- * Camada 2: Brave Search API (free tier: 2000 buscas/mês).
- */
+// --- CAMADA 2: BRAVE SEARCH API ---
+
 async function buscarNoBrave(query) {
     if (!BRAVE_API_KEY) return null;
 
@@ -117,28 +105,22 @@ async function buscarNoBrave(query) {
             }
         });
 
-        if (!resp.ok) {
-            console.error(`Brave API ${resp.status}`);
-            return null;
-        }
+        if (!resp.ok) return null;
 
         const data = await resp.json();
         const results = data.web?.results || [];
-
         if (results.length === 0) return null;
 
-        const produtos = results
+        return results
             .filter(r => r.url && !r.url.includes('youtube.com'))
             .slice(0, 3)
             .map(r => ({
                 nome: r.title?.replace(/<[^>]*>/g, '').trim() || '',
                 link: r.url,
                 marketplace: detectarMarketplace(r.url),
+                imagem: r.thumbnail?.src || null,
                 snippet: r.description?.replace(/<[^>]*>/g, '').trim() || ''
             }));
-
-        console.log(`🔍 Brave: ${produtos.length} resultado(s) pra "${query}"`);
-        return produtos;
 
     } catch (err) {
         console.error('Erro Brave API:', err.message);
@@ -146,58 +128,76 @@ async function buscarNoBrave(query) {
     }
 }
 
-/**
- * Camada 3: URL de busca construída (honesto — o produtor clica e vê).
- */
+// --- CAMADA 3: URLS CONSTRUÍDAS ---
+
 function construirURLs(query) {
     const q = encodeURIComponent(query);
     return [
-        { nome: `Buscar "${query}" no Mercado Livre`, link: `https://lista.mercadolivre.com.br/${q.replace(/%20/g, '-')}`, marketplace: 'Mercado Livre' },
-        { nome: `Buscar "${query}" no Agrofy`, link: `https://www.agrofy.com.br/busca?q=${q}`, marketplace: 'Agrofy' }
+        { nome: `Buscar "${query}" no Mercado Livre`, link: `https://lista.mercadolivre.com.br/${q.replace(/%20/g, '-')}`, marketplace: 'Mercado Livre', imagem: null },
+        { nome: `Buscar "${query}" no Agrofy`, link: `https://www.agrofy.com.br/busca?q=${q}`, marketplace: 'Agrofy', imagem: null }
     ];
 }
 
-/**
- * Função principal — busca em camadas com fallback inteligente.
- */
+// --- FUNÇÃO PRINCIPAL ---
+
 export async function searchProduto(rawQuery, limit = 3) {
     if (!rawQuery || rawQuery.length < 2) return [];
 
-    // Camada 1: Catálogo curado (instantâneo)
+    // Camada 1: Catálogo
     const catalogo = buscarNoCatalogo(rawQuery);
     if (catalogo) {
-        console.log(`📦 Catálogo: "${catalogo.nome}" (${catalogo.fonte})`);
-        return catalogo.links.slice(0, limit).map(l => ({
+        console.log(`📦 Catálogo: "${catalogo.nome}"`);
+        const links = catalogo.links.slice(0, limit);
+
+        // Tenta buscar imagem do primeiro link ML se o catálogo não tem imagem
+        let imagem = catalogo.imagem || null;
+        if (!imagem && links[0]?.url?.includes('mercadolivre')) {
+            imagem = await fetchMLImage(links[0].url);
+        }
+
+        return links.map((l, i) => ({
             nome: catalogo.nome,
             link: l.url,
             marketplace: l.loja,
+            imagem: i === 0 ? imagem : null,
             dica: catalogo.dica
         }));
     }
 
-    // Camada 2: Brave Search API
+    // Camada 2: Brave
     const brave = await buscarNoBrave(rawQuery);
     if (brave && brave.length > 0) {
+        console.log(`🔍 Brave: ${brave.length} resultado(s) com imagem`);
         return brave.slice(0, limit);
     }
 
-    // Camada 3: URLs construídas (honesto)
+    // Camada 3: URLs construídas
     console.log(`🔗 URLs construídas pra "${rawQuery}"`);
     return construirURLs(rawQuery).slice(0, limit);
 }
 
+// --- FORMATAÇÃO ---
+
 /**
- * Formata resultados pro WhatsApp.
- * Inclui dica do catálogo quando disponível (diferencial de valor).
+ * Formata resultados pro WhatsApp (texto).
  */
 export function formatarProdutos(produtos) {
     if (!produtos || produtos.length === 0) return null;
 
-    const linhas = produtos.map((p, i) => {
+    return produtos.map((p, i) => {
         let texto = `*${i + 1}. ${p.nome}*\n🏪 ${p.marketplace}\n🔗 ${p.link}`;
         if (p.dica) texto += `\n💡 *Dica:* ${p.dica}`;
         return texto;
-    });
+    }).join('\n\n');
+}
 
-    return linhas.join('\n\n');
+/**
+ * Retorna a melhor imagem disponível (primeiro resultado que tenha).
+ */
+export function getMelhorImagem(produtos) {
+    if (!produtos) return null;
+    for (const p of produtos) {
+        if (p.imagem && p.imagem.startsWith('http')) return p.imagem;
+    }
+    return null;
 }
