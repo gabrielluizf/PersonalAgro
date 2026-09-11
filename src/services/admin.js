@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { lerUso } from './provedores.js';
 
 // Comandos exclusivos do dono do bot, enviados pelo próprio WhatsApp.
 // Todos começam com "/" e só respondem se o número for o OWNER_NUMBER.
@@ -13,7 +14,8 @@ export async function handleAdminCommand(rawText) {
 /free 5562... — volta pra plano grátis
 /zerar 5562... — zera a cota mensal (+30d)
 /apagar 5562... — apaga o perfil (teste)
-/avisos — lista quem tem aviso ativo`;
+/avisos — lista quem tem aviso ativo
+/custos — gasto de tokens de IA por provedor (hoje + 7 dias)`;
 
     try {
         switch (cmd) {
@@ -58,6 +60,22 @@ export async function handleAdminCommand(rawText) {
                 const { data } = await supabase.from('profiles').select('whatsapp_number, city').eq('proactive_optin', true);
                 if (!data || data.length === 0) return 'Ninguém com aviso ativo ainda.';
                 return '🌅 Avisos ativos:\n' + data.map(u => `- ${u.whatsapp_number} (${u.city || 'sem cidade'})`).join('\n');
+            }
+            case '/CUSTOS': {
+                const fmtK = (n) => n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
+                const { dias, totais } = lerUso(7);
+                const hoje = dias[dias.length - 1];
+                const nomes = { groq: 'Groq', gemini: 'Gemini', cerebras: 'Cerebras', local: 'Instantâneas (0 tokens)' };
+                const linhas = Object.entries(hoje?.provedores || {}).map(([p, v]) =>
+                    `- ${nomes[p] || p}: ${v.req} req • ${fmtK(v.in)} in / ${fmtK(v.out)} out`
+                );
+                const tReq = Object.values(totais).reduce((s, v) => s + (v.req || 0), 0);
+                const tIn = Object.values(totais).reduce((s, v) => s + (v.in || 0), 0);
+                return `💰 CUSTOS IA — hoje (${hoje?.data || 'sem dados'})
+${linhas.length ? linhas.join('\n') : '(nada registrado hoje)'}
+
+7 dias: ${tReq} req • ~${fmtK(tIn)} tokens in.
+Tetos grátis: Groq 120b 200k/dia • Gemini 1,5k req/dia • Cerebras 1M/dia.`;
             }
             default:
                 return ajuda;

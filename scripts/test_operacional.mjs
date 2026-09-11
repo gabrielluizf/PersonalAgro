@@ -9,6 +9,8 @@ import { calcularSafra, relacaoTroca, compararCustoAplicacao, criarConta, listar
 import { criarLembrete, listarLembretes, cancelarLembrete, lembretesParaDigest, aplicarDigestLembretes } from '../src/services/reminders.js';
 import { formatarJanela } from '../src/services/janela.js';
 import { buildCropMessages } from '../src/services/ai.js';
+import { respostaInstantanea, buildDegradedMessages } from '../src/services/ai.js';
+import { classificarErro, provedoresDisponiveis, registrarUso, lerUso } from '../src/services/provedores.js';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zeagro-ops-'));
 const store = (name) => createJsonStore(path.join(tmpRoot, name));
@@ -102,6 +104,52 @@ const msgs = buildCropMessages('GERAL', [], 'low_ticket', 'indefinido', 'indefin
 assert.match(msgs[0].content, /DINHEIRO COM RESPONSABILIDADE/);
 assert.match(msgs[0].content, /NÍVEL DE CONFIANÇA/);
 assert.match(msgs[0].content, /DADOS OPERACIONAIS/);
+
+// PRONAF não carrega lua (~350 tokens economizados por chamada)
+const msgsPronaf = buildCropMessages('PRONAF', [], 'low_ticket', 'indefinido', 'indefinido', false, {});
+assert.doesNotMatch(msgsPronaf[0].content, /DADOS DAS FASES DA LUA/);
+assert.match(msgs[0].content, /DADOS DAS FASES DA LUA/);
+
+// fast-path de saudação (0 tokens): só mensagem inteira, nada com conteúdo junto
+assert.ok(typeof respostaInstantanea('oi') === 'string');
+assert.ok(typeof respostaInstantanea('Bom dia!') === 'string');
+assert.ok(typeof respostaInstantanea('valeu sô') === 'string');
+assert.equal(respostaInstantanea('oi, meu milho tá com lagarta'), null);
+assert.equal(respostaInstantanea('quanto tá o tomate?'), null);
+assert.equal(respostaInstantanea('[DIAGNÓSTICO TÉCNICO DE IMAGEM: algo]'), null);
+assert.equal(respostaInstantanea(''), null);
+
+// prompt degradado é dieta de verdade (< 25% do tamanho do cheio)
+const cheio = buildCropMessages('TOMATE', [{ role: 'user', content: 'x'.repeat(50) }], 'low_ticket', 'tomate', 'italiano', false, {});
+const magro = buildDegradedMessages([{ role: 'user', content: 'x'.repeat(50) }]);
+const tamCheio = cheio.map((m) => m.content.length).reduce((a, b) => a + b, 0);
+const tamMagro = magro.map((m) => m.content.length).reduce((a, b) => a + b, 0);
+assert.ok(tamMagro < tamCheio * 0.25, `dieta fraca: magro=${tamMagro} cheio=${tamCheio}`);
+console.log(`✅ Dieta degradado: ${tamCheio} → ${tamMagro} chars (${Math.round((1 - tamMagro / tamCheio) * 100)}% a menos).`);
+
+// classificação de erros de provedor
+assert.equal(classificarErro(429, 'rate limit exceeded').acao, 'proximo');
+assert.equal(classificarErro(500, 'internal error').acao, 'proximo');
+assert.equal(classificarErro(null, 'fetch failed').acao, 'proximo');
+assert.equal(classificarErro(401, 'invalid api key').acao, 'proximo');
+assert.ok(classificarErro(401, 'x').esperaMs >= classificarErro(429, 'x').esperaMs, 'auth tem que punir mais que rate limit');
+assert.equal(classificarErro(404, 'model_not_found').acao, 'proximo');
+
+// provedores disponíveis respeitam chaves ausentes (sem vazar chave!)
+const disp = provedoresDisponiveis().map((p) => p.id);
+assert.ok(disp.includes('groq'), 'groq deveria estar disponível');
+assert.ok(disp.every((id) => ['groq', 'gemini', 'cerebras'].includes(id)), 'só ids conhecidos, sem vazar chave');
+console.log(`✅ Provedores ativos: ${disp.join(', ')} (cerebras entra com CEREBRAS_API_KEY).`);
+
+// ledger de uso (isolado via AI_USO_PATH)
+process.env.AI_USO_PATH = path.join(tmpRoot, 'ai_uso.json');
+registrarUso('groq', { in: 5000, out: 150 });
+registrarUso('local', { in: 0, out: 0 });
+const uso = lerUso(7);
+assert.ok(uso.totais.groq.req >= 1 && uso.totais.groq.in >= 5000);
+assert.ok(uso.totais.local.req >= 1);
+delete process.env.AI_USO_PATH;
+console.log('✅ Ledger de uso OK (/custos vai ler daqui).');
 
 // janela formatada sem rede
 const jf = formatarJanela({ ok: true, cidade: 'Itaguaru (GO)', operacao: 'pulverizar', melhores: [{ dia: 'amanhã', condicao: 'Predomínio de sol', minima: '18°C', maxima: '31°C', chanceDeChuvaMaxima: '10%', motivos: ['tempo seco'] }], alertas: [] });

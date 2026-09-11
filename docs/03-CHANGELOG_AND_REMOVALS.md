@@ -108,6 +108,16 @@ Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação 
 - **Resiliência Supabase**: `subscription.js` com quota local de emergência (`data/quota_fallback.json`) quando o banco está inacessível — mesma regra 20+30, nunca VIP. Testado com o banco fora do ar.
 - **Áudio limpo**: resposta de voz agora usa o texto sem marcadores internos (`[PRODUCT_IMAGE:...]`).
 
+## Fase 12: Rotação de IA grátis + dieta de tokens (set/2026)
+- **Camada de provedores (`provedores.js`)**: Groq → Gemini → Cerebras em failover automático, tudo OpenAI-compatible com tool calling. 429/5xx/timeout/quota → próximo provedor com cooldown (auth/modelo com cooldown longo + log alto). Cerebras sem chave é pulada sozinha.
+- **Achado crítico**: gpt-oss raciocina antes de responder — `max_tokens` baixo trunca no meio do raciocínio (resposta vazia). Correção: `reasoning_effort: 'low'` no Groq para router/format/leve (economia medida: 298 → 15 tokens de raciocínio) e tetos com folga (router 100, leve 300, format 500, main 800).
+- **Fast-path de saudação**: "oi/bom dia/valeu" e cia. respondidos na hora, 0 tokens de IA (antes: roteador + agente cheio com KB).
+- **Dieta do degradado**: prompt mínimo sem KB/lua (12.047 → 716 chars, -94% medido) + modelo leve.
+- **2ª chamada (pós-tools) no 20b**: formatação usa cota separada, dobrando a folga do 120b.
+- **Lua condicional**: rota PRONAF não carrega `luas_plantio.md` (~350 tokens).
+- **Ledger de uso (`data/ai_uso.json`, fora do git)**: tokens reais de cada resposta + comando admin `/custos` (hoje + 7 dias + tetos grátis).
+- **Correção**: retry do `generateAgroResponse` preservava tudo menos `memory` — agora passa `memory` junto.
+
 
 
 
