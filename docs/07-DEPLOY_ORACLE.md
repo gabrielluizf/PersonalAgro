@@ -2,6 +2,8 @@
 
 Guia passo a passo pra tirar o Zé Agro do seu PC e rodar 24h numa VM **grátis pra sempre** da Oracle.
 
+> **Pré-requisitos (bloqueantes no Brasil):** a Oracle BR exige **cartão de crédito** (só verificação) **e CNPJ** no cadastro. Sem os dois, pule para o **Plano B sem burocracia** no final deste guia.
+>
 > **Por que Oracle:** a Always Free dá 4 vCPUs ARM + 24GB RAM + 200GB disco — a maior VM grátis do mercado, sem expiração (diferente da AWS que é 12 meses).
 > **Atenção (risco de ban):** IP de datacenter tem reputação menor que IP residencial pro WhatsApp. Após migrar, mantenha volume baixo nas 2 primeiras semanas (aquecimento do número).
 
@@ -79,3 +81,17 @@ git pull && npm install && pm2 restart personal-agro   # atualizar o código
 
 ## 9. Atualizar o bot do PC pra VM (rotina)
 No PC: `git push` → na VM: `git pull && npm install && pm2 restart personal-agro`
+
+## 10. Plano B sem burocracia (sem cartão, sem CNPJ)
+Se a Oracle travar no cadastro, dois caminhos funcionam hoje:
+
+**B1 — PC de casa + Cloudflare Tunnel (recomendado: IP residencial = menor risco de ban):**
+```bash
+# Baixa o cloudflared (https://developers.cloudflare.com/cloudflare-one/downloads/)
+cloudflared tunnel --url http://localhost:3000
+# Gera https://xxx.trycloudflare.com → usa pra abrir o /qr de longe e pro /ping
+```
+Deixa o PC ligado com o PM2 rodando. Pra expor de forma fixa, crie túnel nomeado (conta Cloudflare grátis, sem cartão).
+
+**B2 — Koyeb/Render free (deploy pelo GitHub):**
+Suba o repo, cadastre as 10 chaves do `.env` como variáveis de ambiente e use o comando `node index.js`. O plano grátis dorme sem tráfego — configure um ping gratuito (ex: UptimeRobot a cada 5min no `/ping`) pra manter acordado. IP de datacenter: aqueça o número por 2 semanas.
