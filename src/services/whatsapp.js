@@ -8,6 +8,8 @@ import { apagarDadosLocais } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
 import { verificarAbuso } from './abuso.js';
 import { obterLinkPagamento } from './pagamentos.js';
+import { gerarOuReusarPix, intencaoAtiva } from './cobranca.js';
+import { extrairEmail, validarCpf } from './pagamentos.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
@@ -70,6 +72,29 @@ function safeUnlink(filePath) {
     try {
         fs.unlinkSync(filePath);
     } catch {}
+}
+
+// Envia o Pix VIP: QR como imagem + copia-e-cola em mensagem ÚNICA e direta
+// (NUNCA pelo sendHumanLike: fatiar o código no meio quebra o copia-e-cola).
+async function enviarPixVip(sock, sender, msg, r) {
+    const valeAte = r.expiraEm
+        ? new Date(r.expiraEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '';
+    if (r.qr_code_base64) {
+        try {
+            await sock.sendMessage(sender, {
+                image: Buffer.from(r.qr_code_base64, 'base64'),
+                caption: `📸 Escaneia pra pagar R$ 84,99${valeAte ? ` (vale até ${valeAte})` : ''}`
+            }, { quoted: msg });
+        } catch (e) {
+            console.log('Falha ao enviar QR do Pix:', e.message);
+        }
+    }
+    await sock.sendMessage(sender, { text: `📋 Pix copia e cola:\n${r.qr_code}` }, { quoted: msg });
+    let fim = 'Cola no app do banco e paga. Assim que cair, eu libero teu VIP sozinho aqui. 🤝';
+    if (r.ticket_url) fim += `\n\nPrefere ver numa página? ${r.ticket_url}`;
+    if (r.reusado) fim += `\n\n(Aproveitei teu código ainda válido — nada cobrado a mais.)`;
+    await sendHumanLike(sock, sender, fim, msg);
 }
 
 // Resumo técnico curto para levar ao agrônomo/veterinário/Emater
@@ -220,6 +245,32 @@ export async function connectToWhatsApp() {
                 return;
             }
 
+            // E-mail pro Pix automático (flag QUERO VIP): gera o código sem gastar IA.
+            // "Paguei" já foi tratado acima; aqui só entra e-mail/CPF de verdade.
+            if (!ehDono && temQueroVip(undefined, whatsappNumber) && !parecePagamento(rawText) && process.env.MP_ACCESS_TOKEN) {
+                const emailNovo = extrairEmail(rawText);
+                const cpf = validarCpf(rawText);
+                if (emailNovo || cpf) {
+                    const pend = intencaoAtiva(undefined, whatsappNumber);
+                    const email = emailNovo || pend?.email;
+                    if (!email) {
+                        await sock.sendMessage(sender, { text: 'Me manda teu e-mail primeiro que eu gero o Pix. 📧' }, { quoted: msg });
+                        return;
+                    }
+                    const r = await gerarOuReusarPix(undefined, { numero: whatsappNumber, email, ...(cpf ? { cpf } : {}) });
+                    if (r.precisaCpf) {
+                        await sock.sendMessage(sender, { text: `Beleza, ${email}! Agora me manda os 11 números do teu CPF (o Mercado Pago exige pra gerar o Pix).` }, { quoted: msg });
+                        return;
+                    }
+                    if (r.erro || !r.qr_code) {
+                        await sock.sendMessage(sender, { text: `Eita, ${r.erro || 'não consegui gerar o Pix agora. Tenta de novo em 1 min.'}` }, { quoted: msg });
+                        return;
+                    }
+                    await enviarPixVip(sock, sender, msg, r);
+                    return;
+                }
+            }
+
             const comando = rawText.toUpperCase();
             if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA', 'APAGAR MEUS DADOS', 'FALAR COM TECNICO', 'QUERO VIP'].includes(comando)) {
                 if (comando === 'MENU' || comando === 'AJUDA') {
@@ -274,23 +325,28 @@ export async function connectToWhatsApp() {
                 }
                 if (comando === 'QUERO VIP') {
                     marcarQueroVip(undefined, whatsappNumber);
+                    const temPixAuto = !!process.env.MP_ACCESS_TOKEN;
                     let respostaVip = `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n`;
                     let temOpcao = false;
+                    if (temPixAuto) {
+                        respostaVip += `\n📧 Me manda teu *e-mail* que eu gero teu *Pix copia e cola* na hora. Pagou, liberou sozinho. 🤝`;
+                        temOpcao = true;
+                    }
                     try {
                         const mp = await obterLinkPagamento(whatsappNumber);
                         if (mp?.link) {
-                            respostaVip += `\n💳 Paga aqui (Pix ou cartão):\n${mp.link}\n`;
+                            respostaVip += `\n\n💳 Prefere cartão? Paga aqui:\n${mp.link}`;
                             temOpcao = true;
                         }
                     } catch {}
                     const pix = process.env.PIX_CHAVE;
-                    if (pix) {
-                        respostaVip += `\n🔑 Ou Pix direto: ${pix}\n`;
+                    if (pix && !temPixAuto) {
+                        respostaVip += `\n\n🔑 Ou Pix direto: ${pix}\n\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`;
                         temOpcao = true;
                     }
-                    respostaVip += temOpcao
-                        ? `\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`
-                        : `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
+                    if (!temOpcao) {
+                        respostaVip += `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
+                    }
                     await sendHumanLike(sock, sender, respostaVip, msg);
                     return;
                 }

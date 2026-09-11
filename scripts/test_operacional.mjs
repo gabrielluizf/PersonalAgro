@@ -14,6 +14,8 @@ import { classificarErro, provedoresDisponiveis, registrarUso, lerUso } from '..
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from '../src/services/persuasao.js';
 import { verificarAbuso } from '../src/services/abuso.js';
 import { montarPreferencia, obterLinkPagamento, extrairIdPagamento, precoVip, criarPreferenciaMP } from '../src/services/pagamentos.js';
+import { montarPagamentoPix, chaveIdempotencia, validarEmail, extrairEmail, validarCpf } from '../src/services/pagamentos.js';
+import { gerarOuReusarPix, intencaoAtiva, verificarCobrancas } from '../src/services/cobranca.js';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zeagro-ops-'));
 const store = (name) => createJsonStore(path.join(tmpRoot, name));
@@ -248,6 +250,59 @@ delete process.env.MP_PREFERENCE_LINK;
 if (_lnk !== undefined) process.env.MP_PREFERENCE_LINK = _lnk;
 assert.equal(parecePagamento('paguei pelo mercadopago.com, segue'), true);
 console.log('✅ Pagamentos OK (preferência rastreável, fallback Pix, link manual).');
+
+// Pix automático: builders, idempotência e poller (tudo offline com fakes)
+assert.equal(validarEmail('ze@fazenda.example'), true);
+assert.equal(validarEmail('sem-arroba'), false);
+assert.equal(extrairEmail('meu email é ze@fazenda.example blz'), 'ze@fazenda.example');
+assert.equal(validarCpf('123.456.789-09'), '12345678909');
+assert.equal(validarCpf('123'), null);
+const bodyPix = montarPagamentoPix({ numero: '559900000040', email: 'ze@fazenda.example', expiraEm: '2026-09-11T12:00:00.000Z' });
+assert.equal(bodyPix.transaction_amount, precoVip());
+assert.equal(bodyPix.payment_method_id, 'pix');
+assert.equal(bodyPix.external_reference, 'vip_559900000040');
+assert.equal(bodyPix.payer.email, 'ze@fazenda.example');
+assert.equal(chaveIdempotencia('abc123'), chaveIdempotencia('abc123'));
+assert.ok(chaveIdempotencia('abc123') !== chaveIdempotencia('abc456'));
+// sem token: falha graciosa, sem criar registro
+const _mpTok = process.env.MP_ACCESS_TOKEN;
+delete process.env.MP_ACCESS_TOKEN;
+const cstore = createJsonStore(path.join(tmpRoot, 'cobrancas.json'));
+const semToken = await gerarOuReusarPix(cstore, { numero: '559900000040', email: 'ze@fazenda.example' });
+assert.ok(semToken.erro && !semToken.qr_code);
+assert.equal(cstore.list((r) => r.numero === '559900000040').length, 0);
+if (_mpTok !== undefined) process.env.MP_ACCESS_TOKEN = _mpTok;
+// reuso: pendente válido com QR volta sem rede
+cstore.add({ numero: '559900000041', email: 'a@b.com', intentId: 'x1', paymentId: '999', status: 'pendente', qr_code: 'CODIGO123', expiraEm: '2099-01-01T00:00:00.000Z', criadoEm: new Date().toISOString(), vipAplicado: false, avisado: false });
+const reuso = await gerarOuReusarPix(cstore, { numero: '559900000041', email: 'a@b.com' });
+assert.equal(reuso.reusado, true);
+assert.equal(reuso.qr_code, 'CODIGO123');
+// expirado vira 'expirado' e não é reusado
+cstore.add({ numero: '559900000042', email: 'a@b.com', intentId: 'x2', paymentId: '998', status: 'pendente', qr_code: 'VELHO', expiraEm: '2020-01-01T00:00:00.000Z', criadoEm: '2020-01-01T00:00:00.000Z', vipAplicado: false, avisado: false });
+assert.equal(intencaoAtiva(cstore, '559900000042', Date.now()), null);
+assert.equal(cstore.list((r) => r.numero === '559900000042')[0].status, 'expirado');
+// poller: aprovado aplica+avisa 1x (segunda passada não repete), rejeitado falha
+let aplicados = 0, avisados = 0;
+const consultarFake = async (id) => {
+    if (id === '111') return { id: '111', status: 'approved', valor: 84.99 };
+    if (id === '222') return { id: '222', status: 'rejected' };
+    return null;
+};
+cstore.add({ numero: '559900000043', email: 'a@b.com', intentId: 'x3', paymentId: '111', status: 'pendente', qr_code: 'Q', expiraEm: '2099-01-01T00:00:00.000Z', criadoEm: new Date().toISOString(), vipAplicado: false, avisado: false });
+cstore.add({ numero: '559900000044', email: 'a@b.com', intentId: 'x4', paymentId: '222', status: 'pendente', qr_code: 'Q', expiraEm: '2099-01-01T00:00:00.000Z', criadoEm: new Date().toISOString(), vipAplicado: false, avisado: false });
+const deps = {
+    consultar: consultarFake,
+    aplicarVip: async () => { aplicados += 1; },
+    avisar: async () => { avisados += 1; }
+};
+const poll1 = await verificarCobrancas({ store: cstore, ...deps });
+assert.equal(poll1.aprovadas, 1);
+assert.equal(cstore.list((r) => r.numero === '559900000044')[0].status, 'falhou');
+const poll2 = await verificarCobrancas({ store: cstore, ...deps });
+assert.equal(aplicados, 1);
+assert.equal(avisados, 1);
+assert.equal(cstore.list((r) => r.numero === '559900000043')[0].status, 'aprovado');
+console.log('✅ Cobrança automática OK (idempotência, expiração, poll sem duplicar).');
 
 // janela formatada sem rede
 const jf = formatarJanela({ ok: true, cidade: 'Itaguaru (GO)', operacao: 'pulverizar', melhores: [{ dia: 'amanhã', condicao: 'Predomínio de sol', minima: '18°C', maxima: '31°C', chanceDeChuvaMaxima: '10%', motivos: ['tempo seco'] }], alertas: [] });

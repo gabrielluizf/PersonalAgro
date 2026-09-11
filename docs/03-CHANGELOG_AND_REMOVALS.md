@@ -132,6 +132,13 @@ Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação 
 - **Comprovante via link MP**: colou link do mercadopago com flag ativa → avisa o dono.
 - **Sem VPS/webhook**: link é gerado server-side só com o token; confirmação continua semi-manual (app MP ou `/pago`). Webhook automático fica pra fase 3 (Asaas/URL pública).
 
+## Fase 15: Pix copia-e-cola automático + liberação sozinha (set/2026)
+- **Pix via Payments API (`pagamentos.js`)**: `QUERO VIP` pede e-mail → gera Pix com QR base64 + copia-e-cola + ticket_url, expiração de 60min, `external_reference=vip_<numero>`.
+- **Idempotência em 3 níveis**: `X-Idempotency-Key` por intent (retry nunca cobra 2x; e-mail trocado = intent novo); poller com flags `vipAplicado`/`avisado` (nunca libera/avisa 2x); expiração vira `expirado` (novo código = nova cobrança).
+- **CPF sob demanda**: se o MP exigir identificação, salva intent `aguardando_cpf` e pede só os 11 dígitos (menos atrito que pedir tudo de cara).
+- **Poller 5min (`cobranca.js` + `index.js`)**: sem webhook (bot é local); aprovado → vira VIP no banco + avisa cliente e dono; falha no banco = tenta no próximo ciclo (nunca perde venda silenciosamente).
+- **Envio sem quebrar código**: QR como imagem, copia-e-cola em mensagem única direta (nunca no `sendHumanLike`, que fatia texto); reuso de código válido avisa "nada cobrado a mais".
+
 
 
 

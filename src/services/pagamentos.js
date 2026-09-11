@@ -99,6 +99,90 @@ export function extrairIdPagamento(texto) {
     return m ? m[1] : null;
 }
 
+// --- PIX AUTOMÁTICO (Payments API: Pix copia-e-cola + QR no chat) ---
+
+// Validação de formato (o MP valida de verdade; aqui só evitamos lixo óbvio)
+export function validarEmail(s) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
+}
+
+export function extrairEmail(texto) {
+    const m = String(texto || '').match(/[^\s@]+@[^\s@]+\.[^\s@]{2,}/);
+    return m ? m[0].trim() : null;
+}
+
+export function validarCpf(s) {
+    const d = String(s || '').replace(/\D/g, '');
+    return /^\d{11}$/.test(d) ? d : null;
+}
+
+// Corpo do pagamento Pix: expira em 60min, rastreável por número
+export function montarPagamentoPix({ numero, email, cpf, expiraEm } = {}) {
+    const payer = { email: String(email || '').trim() };
+    if (cpf) payer.identification = { type: 'CPF', number: String(cpf).replace(/\D/g, '') };
+    return {
+        transaction_amount: precoVip(),
+        payment_method_id: 'pix',
+        description: 'VIP Zé Agro — mensalidade',
+        payer,
+        external_reference: `vip_${numero || 'avulso'}`,
+        date_of_expiration: expiraEm || new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        metadata: { produto: 'vip_mensal', whatsapp: String(numero || '') }
+    };
+}
+
+// Chave de idempotência: MESMO intent = MESMA chave (retry não cobra 2x);
+// intent novo = chave nova (código novo). Nunca reutilizar entre intents.
+export function chaveIdempotencia(intentId) {
+    return `zeagro-vip-${intentId}`;
+}
+
+// Cria o Pix. Retorna {ok, id, qr_code, qr_code_base64, ticket_url, expiraEm}
+// ou {ok:false, erro, precisaCpf?}. Retry com a MESMA intentId é seguro.
+export async function criarPagamentoPix({ numero, email, cpf, intentId, expiraEm } = {}) {
+    const token = process.env.MP_ACCESS_TOKEN || '';
+    if (!token) return { ok: false, erro: 'Pagamento automático indisponível no momento.' };
+    if (!validarEmail(email)) return { ok: false, erro: 'Me passa um e-mail válido que eu gero o Pix. 📧' };
+    if (!intentId) return { ok: false, erro: 'Faltou o identificador da cobrança.' };
+    try {
+        const resp = await fetch(`${MP_API}/v1/payments`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+                'X-Idempotency-Key': chaveIdempotencia(intentId)
+            },
+            body: JSON.stringify(montarPagamentoPix({ numero, email, cpf, expiraEm }))
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            const msg = JSON.stringify(j).toLowerCase();
+            if (resp.status === 400 && msg.includes('identification')) {
+                return { ok: false, erro: 'cpf', precisaCpf: true };
+            }
+            console.error(`MP Pix falhou: HTTP ${resp.status}`);
+            return { ok: false, erro: 'Não consegui gerar o Pix agora. Tenta de novo em 1 min.' };
+        }
+        const tx = j.point_of_interaction?.transaction_data || {};
+        if (!j.id || !tx.qr_code) {
+            console.error('MP Pix sem qr_code na resposta.');
+            return { ok: false, erro: 'Não consegui gerar o Pix agora. Tenta de novo em 1 min.' };
+        }
+        return {
+            ok: true,
+            id: String(j.id),
+            status: j.status || 'pending',
+            qr_code: tx.qr_code,
+            qr_code_base64: tx.qr_code_base64 || null,
+            ticket_url: tx.ticket_url || null,
+            expiraEm: expiraEm || new Date(Date.now() + 60 * 60 * 1000).toISOString()
+        };
+    } catch (e) {
+        console.error('Erro ao criar Pix MP:', e.message);
+        return { ok: false, erro: 'Não consegui gerar o Pix agora. Tenta de novo em 1 min.' };
+    }
+}
+
 // Consulta status real: approved | pending | rejected | ... (null se falhar)
 export async function consultarPagamentoMP(id) {
     const token = process.env.MP_ACCESS_TOKEN || '';
