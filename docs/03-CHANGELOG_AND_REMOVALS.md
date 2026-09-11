@@ -125,6 +125,13 @@ Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação 
 - **Anti-abuso (`abuso.js`, pré-cota)**: grupos `@g.us` ignorados; rajada >6/min = strike (aviso → 2min → 15min, zera após 30min limpo); >5 mídias/10min = pausa; áudio >3min recusado; mesma msg 3x = pede reformulação. Dono isento.
 - **MENU** anuncia `QUERO VIP`; resumo de uso entra até na mensagem de bloqueio.
 
+## Fase 14: Venda fase 2 — Mercado Pago (set/2026)
+- **`pagamentos.js`**: cria preferência Checkout Pro via API (`external_reference=vip_<numero>` pra conciliar), cache de 24h por número, ou usa `MP_PREFERENCE_LINK` manual (zero API). Sem token e sem link: retorna null e o bot cai no Pix manual.
+- **`QUERO VIP` com link real**: Pix ou cartão no Mercado Pago + Pix direto como alternativa + instrução de comprovante.
+- **`/pago <id>` (dono)**: consulta o status de verdade; se aprovado e com número vinculado, vira VIP sozinho e limpa a flag.
+- **Comprovante via link MP**: colou link do mercadopago com flag ativa → avisa o dono.
+- **Sem VPS/webhook**: link é gerado server-side só com o token; confirmação continua semi-manual (app MP ou `/pago`). Webhook automático fica pra fase 3 (Asaas/URL pública).
+
 
 
 

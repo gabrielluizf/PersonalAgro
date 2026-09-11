@@ -13,6 +13,7 @@ import { respostaInstantanea, buildDegradedMessages } from '../src/services/ai.j
 import { classificarErro, provedoresDisponiveis, registrarUso, lerUso } from '../src/services/provedores.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from '../src/services/persuasao.js';
 import { verificarAbuso } from '../src/services/abuso.js';
+import { montarPreferencia, obterLinkPagamento, extrairIdPagamento, precoVip, criarPreferenciaMP } from '../src/services/pagamentos.js';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zeagro-ops-'));
 const store = (name) => createJsonStore(path.join(tmpRoot, name));
@@ -221,6 +222,32 @@ assert.match(verificarAbuso(abstore, { numero: '559900000022', texto: '', msgTyp
 // áudio >3min recusado
 assert.match(verificarAbuso(abstore, { numero: '559900000023', texto: '', msgType: 'audioMessage', audioSeconds: 200, agora: 4000000 }).resposta, /3 min/);
 console.log('✅ Anti-abuso OK (rajada, duplicada, mídia, áudio longo).');
+
+// pagamentos fase 2 (offline: sem rede, sem token real)
+assert.equal(precoVip() > 0, true);
+const pref = montarPreferencia('559900000030');
+assert.equal(pref.items[0].currency_id, 'BRL');
+assert.equal(pref.external_reference, 'vip_559900000030');
+assert.equal(extrairIdPagamento('paguei, id 1234567890'), '1234567890');
+assert.equal(extrairIdPagamento('quanto tá o tomate?'), null);
+// sem token e sem link: cai pro Pix manual (null), sem quebrar
+const _tok = process.env.MP_ACCESS_TOKEN;
+const _lnk = process.env.MP_PREFERENCE_LINK;
+delete process.env.MP_ACCESS_TOKEN;
+delete process.env.MP_PREFERENCE_LINK;
+assert.equal(await obterLinkPagamento('559900000030'), null);
+assert.equal(await criarPreferenciaMP('559900000030'), null);
+if (_tok !== undefined) process.env.MP_ACCESS_TOKEN = _tok;
+if (_lnk !== undefined) process.env.MP_PREFERENCE_LINK = _lnk;
+// link manual dispensa API
+process.env.MP_PREFERENCE_LINK = 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=TESTE';
+const manual = await obterLinkPagamento('559900000030');
+assert.equal(manual.link, process.env.MP_PREFERENCE_LINK);
+assert.equal(manual.origem, 'manual');
+delete process.env.MP_PREFERENCE_LINK;
+if (_lnk !== undefined) process.env.MP_PREFERENCE_LINK = _lnk;
+assert.equal(parecePagamento('paguei pelo mercadopago.com, segue'), true);
+console.log('✅ Pagamentos OK (preferência rastreável, fallback Pix, link manual).');
 
 // janela formatada sem rede
 const jf = formatarJanela({ ok: true, cidade: 'Itaguaru (GO)', operacao: 'pulverizar', melhores: [{ dia: 'amanhã', condicao: 'Predomínio de sol', minima: '18°C', maxima: '31°C', chanceDeChuvaMaxima: '10%', motivos: ['tempo seco'] }], alertas: [] });

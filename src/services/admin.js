@@ -1,5 +1,7 @@
 import { supabase } from '../config/supabase.js';
 import { lerUso } from './provedores.js';
+import { consultarPagamentoMP } from './pagamentos.js';
+import { limparQueroVip } from './persuasao.js';
 
 // Comandos exclusivos do dono do bot, enviados pelo próprio WhatsApp.
 // Todos começam com "/" e só respondem se o número for o OWNER_NUMBER.
@@ -11,6 +13,7 @@ export async function handleAdminCommand(rawText) {
     const ajuda = `🔧 COMANDOS ADMIN ZÉ AGRO
 /stats — estatísticas gerais
 /vip 5562... — vira usuário em VIP
+/pago <id> — confere pagamento MP e libera VIP se aprovado
 /free 5562... — volta pra plano grátis
 /zerar 5562... — zera a cota mensal (+30d)
 /apagar 5562... — apaga o perfil (teste)
@@ -34,8 +37,24 @@ export async function handleAdminCommand(rawText) {
             case '/VIP': {
                 if (!alvo) return 'Uso: /vip 5562999999999';
                 const { error } = await supabase.from('profiles').update({ plan_type: 'premium' }).eq('whatsapp_number', alvo);
-                if (error) return `❌ ${error.message} (o número precisa ter mandado mensagem ao bot pelo menos 1x)`;
+                if (error) return `❌ ${error.message}`;
                 return `✅ ${alvo} agora é VIP! 💎`;
+            }
+            case '/PAGO': {
+                if (!alvo) return 'Uso: /pago <id do pagamento MP>';
+                const pag = await consultarPagamentoMP(alvo);
+                if (!pag) return '❌ Não achei esse pagamento no Mercado Pago (confere o ID e o MP_ACCESS_TOKEN).';
+                if (pag.status !== 'approved') {
+                    return `⏳ Pagamento ${pag.id}: ${pag.status}${pag.status_detail ? ` (${pag.status_detail})` : ''}. Ainda não aprovado — tenta de novo já já.`;
+                }
+                const numero = String(pag.referencia || '').replace(/^vip_/, '');
+                if (!numero || numero === 'avulso') {
+                    return `✅ Pagamento aprovado (R$ ${pag.valor ?? '?'}), mas sem número vinculado. Libera manual: /vip NUMERO`;
+                }
+                const { error } = await supabase.from('profiles').update({ plan_type: 'premium' }).eq('whatsapp_number', numero);
+                if (error) return `❌ ${error.message}`;
+                try { limparQueroVip(undefined, numero); } catch {}
+                return `✅ Pagamento aprovado! ${numero} agora é VIP! 💎`;
             }
             case '/FREE': {
                 if (!alvo) return 'Uso: /free 5562999999999';

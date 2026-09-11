@@ -142,7 +142,7 @@ export function limparQueroVip(store = persuasaoStore, numero) {
     if (rec) store.update(rec.id, { queroVipTs: 0 });
 }
 
-const PAGAMENTO_RE = /pag(uei|o|amento)|comprovante|transfer[iê]ncia|fiz o pix|segue o pagamento/i;
+const PAGAMENTO_RE = /pag(uei|o|amento)|comprovante|transfer[iê]ncia|fiz o pix|segue o pagamento|mercadopago\.com/i;
 
 export function parecePagamento(texto) {
     return PAGAMENTO_RE.test(String(texto || ''));

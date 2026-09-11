@@ -7,6 +7,7 @@ import { setProactiveOptin, salvarNota, apagarPerfil } from './database.js';
 import { apagarDadosLocais } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
 import { verificarAbuso } from './abuso.js';
+import { obterLinkPagamento } from './pagamentos.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
@@ -273,10 +274,23 @@ export async function connectToWhatsApp() {
                 }
                 if (comando === 'QUERO VIP') {
                     marcarQueroVip(undefined, whatsappNumber);
+                    let respostaVip = `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n`;
+                    let temOpcao = false;
+                    try {
+                        const mp = await obterLinkPagamento(whatsappNumber);
+                        if (mp?.link) {
+                            respostaVip += `\n💳 Paga aqui (Pix ou cartão):\n${mp.link}\n`;
+                            temOpcao = true;
+                        }
+                    } catch {}
                     const pix = process.env.PIX_CHAVE;
-                    const respostaVip = pix
-                        ? `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n\n🔑 Pix: ${pix}\nFaz o Pix e manda "paguei" aqui (ou a foto do comprovante) que eu libero pra ti. 🤝`
-                        : `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n\nMe confirma aqui que eu te mando a chave Pix. 🤝`;
+                    if (pix) {
+                        respostaVip += `\n🔑 Ou Pix direto: ${pix}\n`;
+                        temOpcao = true;
+                    }
+                    respostaVip += temOpcao
+                        ? `\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`
+                        : `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
                     await sendHumanLike(sock, sender, respostaVip, msg);
                     return;
                 }
