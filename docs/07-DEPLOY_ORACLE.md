@@ -42,20 +42,23 @@ sudo npm i -g pm2
 git clone https://github.com/cauacreis/PersonalAgro.git
 cd PersonalAgro
 npm install
-nano .env   # cole suas credenciais (mesmas do seu PC) + OWNER_NUMBER + QR_TOKEN
+nano .env   # cole TODAS as chaves do .env do seu PC:
+            # SUPABASE_URL, SUPABASE_KEY, GROQ_API_KEY, GEMINI_API_KEY,
+            # OWNER_NUMBER, QR_TOKEN, BRAVE_API_KEY, CEREBRAS_API_KEY,
+            # MP_ACCESS_TOKEN, PIX_CHAVE (e VIP_PRECO/MP_PREFERENCE_LINK se usar)
 pm2 start ecosystem.config.cjs
 pm2 save && pm2 startup   # sobe sozinho se a VM reiniciar
 ```
 
 ## 6. Conectar o WhatsApp (2 opções)
 **Opção A — QR novo:** abra `http://IP_PUBLICO:3000/qr?token=SEU_QR_TOKEN` e escaneie.
-**Opção B — SEM rescanear (recomendado):** copie o backup da sessão do seu PC pra VM:
+**Opção B — SEM rescanear (recomendado):** copie o backup da sessão do seu PC pra VM (o `.tar.gz` já leva `auth_info_baileys/` + `data/` com caderno, lembretes e contas):
 ```bash
-# no seu PC (PowerShell), com a chave da VM:
-scp -i chave.key backups\auth_2026-08-24.tar.gz ubuntu@IP_PUBLICO:~/
+# no seu PC (PowerShell), com a chave da VM — use o backup MAIS RECENTE de backups\:
+scp -i chave.key backups\auth_AAAA-MM-DD.tar.gz ubuntu@IP_PUBLICO:~/
 # na VM:
 cd ~/PersonalAgro && pm2 stop personal-agro
-tar -xzf ~/auth_2026-08-24.tar.gz -C .    # extrai auth_info_baileys/
+tar -xzf ~/auth_AAAA-MM-DD.tar.gz -C .    # extrai sessão + dados
 pm2 start personal-agro                    # conecta sozinho, sem QR!
 ```
 
