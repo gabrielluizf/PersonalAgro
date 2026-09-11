@@ -6,6 +6,8 @@ import { checkMessageLimit } from '../middlewares/subscription.js';
 import { setProactiveOptin, salvarNota, apagarPerfil } from './database.js';
 import { apagarDadosLocais } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
+import { verificarAbuso } from './abuso.js';
+import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
@@ -147,6 +149,11 @@ export async function connectToWhatsApp() {
         const sender = msg.key.remoteJid;
         const whatsappNumber = resolveSenderNumber(msg);
 
+        // Grupos: ignorados (responder grupo = custo infinito de IA + spam)
+        if (sender.endsWith('@g.us')) {
+            return;
+        }
+
         // Anti-spam: ignora se já estiver processando
         if (processingUsers.has(whatsappNumber)) {
             await sock.sendMessage(sender, { text: "Guenta a mão sô, tô processando sua última mensagem!" }, { quoted: msg });
@@ -188,9 +195,32 @@ export async function connectToWhatsApp() {
                     return;
                 }
             }
+            const ehDono = ownerNumber && whatsappNumber === ownerNumber;
+
+            // Blindagem anti-abuso (pré-cota: flood não queima cota nem IA)
+            if (!ehDono) {
+                const audioSeconds = msgType === 'audioMessage' ? (messageContent.audioMessage?.seconds || 0) : 0;
+                const checagem = verificarAbuso(undefined, { numero: whatsappNumber, texto: rawText, msgType, audioSeconds });
+                if (checagem.bloqueado) {
+                    await sock.sendMessage(sender, { text: checagem.resposta }, { quoted: msg });
+                    return;
+                }
+            }
+
+            // Pagamento VIP: "paguei"/comprovante com flag QUERO VIP → avisa o dono
+            if (!ehDono && temQueroVip(undefined, whatsappNumber) && parecePagamento(rawText)) {
+                try {
+                    if (ownerNumber) {
+                        await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, { text: `💰 Pagamento VIP: ${whatsappNumber} disse que pagou. Confirma com /vip ${whatsappNumber}` });
+                    }
+                } catch {}
+                limparQueroVip(undefined, whatsappNumber);
+                await sendHumanLike(sock, sender, 'Recebido! 🫡 Vou conferir aqui e já te libero o VIP. Valeu pela confiança, sô!', msg);
+                return;
+            }
 
             const comando = rawText.toUpperCase();
-            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA', 'APAGAR MEUS DADOS', 'FALAR COM TECNICO'].includes(comando)) {
+            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA', 'APAGAR MEUS DADOS', 'FALAR COM TECNICO', 'QUERO VIP'].includes(comando)) {
                 if (comando === 'MENU' || comando === 'AJUDA') {
                     console.log(`Menu solicitado por ${whatsappNumber}`);
                     const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DO CAMPO
@@ -207,7 +237,7 @@ export async function connectToWhatsApp() {
 🌅 Aviso do tempo toda manhã às 6h: mande QUERO AVISO
 🧑‍🌾 Resumo técnico: FALAR COM TECNICO
 🔒 Privacidade: APAGAR MEUS DADOS apaga tudo
-💎 VIP R$ 84,99/mês: tudo isso ILIMITADO
+💎 VIP R$ 84,99/mês: tudo isso ILIMITADO — manda QUERO VIP
 
 20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando aí?`;
                     await sendHumanLike(sock, sender, menu, msg);
@@ -241,6 +271,15 @@ export async function connectToWhatsApp() {
                     await sendHumanLike(sock, sender, resumo, msg);
                     return;
                 }
+                if (comando === 'QUERO VIP') {
+                    marcarQueroVip(undefined, whatsappNumber);
+                    const pix = process.env.PIX_CHAVE;
+                    const respostaVip = pix
+                        ? `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n\n🔑 Pix: ${pix}\nFaz o Pix e manda "paguei" aqui (ou a foto do comprovante) que eu libero pra ti. 🤝`
+                        : `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n\nMe confirma aqui que eu te mando a chave Pix. 🤝`;
+                    await sendHumanLike(sock, sender, respostaVip, msg);
+                    return;
+                }
                 const ativando = comando === 'QUERO AVISO';
                 await setProactiveOptin(whatsappNumber, ativando);
                 console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
@@ -255,8 +294,13 @@ export async function connectToWhatsApp() {
             const check = await checkMessageLimit(whatsappNumber);
 
         if (!check.allowed) {
-            // Bloqueado: responde com o texto vendedor
-            await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
+            // Bloqueado: responde com o texto vendedor + recap real do que ele usou
+            let replyBloqueio = check.reply;
+            try {
+                const resumo = resumoUso(undefined, whatsappNumber);
+                if (resumo?.texto) replyBloqueio += `\n\n(esse mês tu usou: ${resumo.texto} — no VIP nada disso acaba)`;
+            } catch {}
+            await sock.sendMessage(sender, { text: replyBloqueio }, { quoted: msg });
         } else {
             // Exportação do caderno em CSV (conta como mensagem, fora da IA)
             if (comando.startsWith('EXPORTAR CSV')) {
@@ -323,6 +367,18 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                     await sendHumanLike(sock, sender, "Opa, foto chegou! 📸 Só que a análise de imagem virou recurso VIP, sô — seu mês grátis esgotou. O Premium (R$ 84,99/mês) destrava leitura de foto, resposta em áudio e clima na hora. Enquanto isso, me descreve o que você tá vendo na planta que eu ajudo no que der!", msg);
                     return;
                 }
+                // Comprovante de Pix (foto) com flag QUERO VIP: sem gastar Gemini
+                const captionRecibo = messageContent.imageMessage.caption || '';
+                if (!ehDono && temQueroVip(undefined, whatsappNumber) && parecePagamento(captionRecibo)) {
+                    try {
+                        if (ownerNumber) {
+                            await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, { text: `💰 Pagamento VIP: ${whatsappNumber} mandou comprovante (foto). Confirma com /vip ${whatsappNumber}` });
+                        }
+                    } catch {}
+                    limparQueroVip(undefined, whatsappNumber);
+                    await sendHumanLike(sock, sender, 'Comprovante recebido! 🫡 Vou conferir e já te libero o VIP. Valeu, sô!', msg);
+                    return;
+                }
                 console.log('Baixando imagem para análise...');
                 try {
                     const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
@@ -338,6 +394,7 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                         console.log('Analisando imagem com Gemini Flash...');
                         const diag = await analyzeCropImage(buffer, mimeType, caption);
                         console.log(`Diagnóstico: "${diag}"`);
+                        try { registrarUsoRecurso(undefined, whatsappNumber, 'foto'); } catch {}
                         
                         textContext = `[DIAGNÓSTICO TÉCNICO DE IMAGEM: ${diag}]`;
                         if(caption) {
@@ -381,6 +438,7 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                     return;
                 }
                 console.log(`Áudio transcrito: "${textContext}"`);
+                try { registrarUsoRecurso(undefined, whatsappNumber, 'audio'); } catch {}
             } else {
                 return; // Ignora outros tipos
             }
@@ -429,6 +487,29 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                 }
             }
             
+            // Persuasão honesta: só em texto, nunca pra VIP, frequência limitada
+            let extras = '';
+            const ehVip = check.planType === 'premium';
+            const ehTexto = msgType !== 'audioMessage';
+            if (!ehVip && ehTexto) {
+                if (!check.degraded) {
+                    const nudge = deveNudge(undefined, whatsappNumber, check.remaining);
+                    if (nudge) {
+                        extras += textoNudge(nudge, resumoUso(undefined, whatsappNumber));
+                        marcarNudge(undefined, whatsappNumber, nudge);
+                    }
+                } else {
+                    if (deveTransicao(undefined, whatsappNumber)) {
+                        await sendHumanLike(sock, sender, textoTransicao(resumoUso(undefined, whatsappNumber)), msg);
+                        marcarTransicao(undefined, whatsappNumber);
+                    }
+                    const degCount = contarDegradado(undefined, whatsappNumber);
+                    if (degCount % 3 === 0) {
+                        extras += textoPitch(degCount, resumoUso(undefined, whatsappNumber));
+                    }
+                }
+            }
+
             // Adiciona a resposta do bot ao histórico (sem o marcador de imagem)
             history.push({ role: 'assistant', content: cleanResponse });
             
@@ -450,11 +531,11 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                     safeUnlink(audioFilePath);
                 } else {
                     // Fallback para texto se falhar a geração de áudio
-                    await sendHumanLike(sock, sender, cleanResponse, msg);
+                    await sendHumanLike(sock, sender, cleanResponse + extras, msg);
                 }
             } else {
                 // Modo econômico ou mensagem de texto: resposta em texto humanizada
-                await sendHumanLike(sock, sender, cleanResponse, msg);
+                await sendHumanLike(sock, sender, cleanResponse + extras, msg);
             }
         }
         } catch (globalError) {

@@ -11,6 +11,8 @@ import { formatarJanela } from '../src/services/janela.js';
 import { buildCropMessages } from '../src/services/ai.js';
 import { respostaInstantanea, buildDegradedMessages } from '../src/services/ai.js';
 import { classificarErro, provedoresDisponiveis, registrarUso, lerUso } from '../src/services/provedores.js';
+import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from '../src/services/persuasao.js';
+import { verificarAbuso } from '../src/services/abuso.js';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zeagro-ops-'));
 const store = (name) => createJsonStore(path.join(tmpRoot, name));
@@ -154,6 +156,71 @@ assert.ok(uso.totais.groq.req >= 1 && uso.totais.groq.in >= 5000);
 assert.ok(uso.totais.local.req >= 1);
 delete process.env.AI_USO_PATH;
 console.log('✅ Ledger de uso OK (/custos vai ler daqui).');
+
+// persuasão honesta: contadores reais, flags 1x, copies curtas
+const pstore = createJsonStore(path.join(tmpRoot, 'persuasao.json'));
+registrarUsoRecurso(pstore, '559900000010', 'foto');
+registrarUsoRecurso(pstore, '559900000010', 'foto');
+registrarUsoRecurso(pstore, '559900000010', 'ceasa');
+registrarUsoRecurso(pstore, '559900000010', 'invalido');
+const res = resumoUso(pstore, '559900000010');
+assert.equal(res.total, 3);
+assert.match(res.texto, /2 fotos analisadas/);
+assert.match(res.texto, /1 cotação CEASA/);
+assert.match(res.texto, / e /);
+assert.equal(resumoUso(pstore, '559900000011').texto, null);
+assert.equal(deveNudge(pstore, '559900000010', 5), 'n5');
+marcarNudge(pstore, '559900000010', 'n5');
+assert.equal(deveNudge(pstore, '559900000010', 5), null);
+assert.equal(deveNudge(pstore, '559900000010', 2), 'n2');
+assert.equal(deveTransicao(pstore, '559900000010'), true);
+marcarTransicao(pstore, '559900000010');
+assert.equal(deveTransicao(pstore, '559900000010'), false);
+assert.equal(contarDegradado(pstore, '559900000010'), 1);
+assert.equal(contarDegradado(pstore, '559900000010'), 2);
+assert.match(textoNudge('n5', res), /faltam 5/);
+assert.match(textoNudge('n2', res), /2 fotos analisadas/);
+assert.match(textoTransicao(res), /Mês cheio usado/);
+assert.match(textoPitch(3, res), /QUERO VIP/);
+for (const c of [0, 3, 6, 9]) assert.match(textoPitch(c, res), /VIP/);
+marcarQueroVip(pstore, '559900000010');
+assert.equal(temQueroVip(pstore, '559900000010'), true);
+limparQueroVip(pstore, '559900000010');
+assert.equal(temQueroVip(pstore, '559900000010'), false);
+assert.equal(parecePagamento('paguei chefe'), true);
+assert.equal(parecePagamento('segue o comprovante'), true);
+assert.equal(parecePagamento('quanto tá o tomate?'), false);
+console.log('✅ Persuasão OK (recap real, flags 1x, pitches rotativos).');
+
+// anti-abuso: rajada, duplicada, mídia, áudio longo, expiração
+const abstore = createJsonStore(path.join(tmpRoot, 'abuso.json'));
+const vibe = (n, i, extra = {}) => verificarAbuso(abstore, { numero: '559900000020', texto: `msg ${i}`, msgType: 'conversation', agora: 1000000 + n * 5000, ...extra });
+// 6 msgs/min passam
+for (let i = 0; i < 6; i++) assert.equal(vibe(i, i).bloqueado, false);
+// 7ª = strike 1 (aviso, sem IA)
+const s1 = vibe(6, 6);
+assert.equal(s1.bloqueado, true);
+assert.match(s1.resposta, /calma/);
+// +6 de novo rápido = strike 2 (2min)
+for (let i = 7; i < 13; i++) vibe(i, 100 + i);
+const s2 = vibe(13, 200);
+assert.equal(s2.bloqueado, true);
+assert.match(s2.resposta, /2 min/);
+// após 31min limpo, strikes zeram
+assert.equal(verificarAbuso(abstore, { numero: '559900000020', texto: 'oi de novo', msgType: 'conversation', agora: 1000000 + 40 * 60000 }).bloqueado, false);
+// duplicada 3x
+const dup = (t) => verificarAbuso(abstore, { numero: '559900000021', texto: t, msgType: 'conversation', agora: 2000000 });
+dup('mesma coisa'); dup('mesma coisa');
+assert.match(dup('mesma coisa').resposta, /3x/);
+// mídia: 5 passam, 6ª trava
+for (let i = 0; i < 5; i++) {
+    const r = verificarAbuso(abstore, { numero: '559900000022', texto: '', msgType: 'imageMessage', agora: 3000000 + i * 60000 });
+    assert.equal(r.bloqueado, false);
+}
+assert.match(verificarAbuso(abstore, { numero: '559900000022', texto: '', msgType: 'imageMessage', agora: 3000000 + 5 * 60000 }).resposta, /leva/);
+// áudio >3min recusado
+assert.match(verificarAbuso(abstore, { numero: '559900000023', texto: '', msgType: 'audioMessage', audioSeconds: 200, agora: 4000000 }).resposta, /3 min/);
+console.log('✅ Anti-abuso OK (rajada, duplicada, mídia, áudio longo).');
 
 // janela formatada sem rede
 const jf = formatarJanela({ ok: true, cidade: 'Itaguaru (GO)', operacao: 'pulverizar', melhores: [{ dia: 'amanhã', condicao: 'Predomínio de sol', minima: '18°C', maxima: '31°C', chanceDeChuvaMaxima: '10%', motivos: ['tempo seco'] }], alertas: [] });

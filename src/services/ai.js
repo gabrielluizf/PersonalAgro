@@ -13,6 +13,7 @@ import { consultarPrecoCeasa } from './market.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getTodayContext } from './moon.js';
 import { chatCompletions, registrarUso } from './provedores.js';
+import { registrarUsoRecurso } from './persuasao.js';
 
 dotenv.config();
 
@@ -215,8 +216,8 @@ const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de camp
 
 const DEGRADED_RULE = `MODO ECONÔMICO ATIVO: este usuário estourou as 20 consultas grátis do mês. Regras:
 - Responda em no máximo 2-3 linhas, conselho básico e prático que você mesmo souber, SEM usar nenhuma ferramenta.
-- No final, convide pro Premium (R$ 84,99/mês) de forma natural e variada, lembrando que ele destrava: análise de foto da lavoura, resposta em áudio, clima em tempo real e link de compra dos produtos. Nunca use a mesma frase de convite duas vezes seguidas (o histórico mostra as anteriores).
-- Seja simpático, nunca cobrador: é um lembrete de parceiro, não cobrança.`;
+- NÃO ofereça planos, não mencione Premium/VIP e não faça propaganda — o sistema fala disso em outro momento.
+- Seja simpático, nunca cobrador.`;
 
 function anamneseBlock(userCrop) {
     return `ANAMNESE AGRONÔMICA: A cultura atual desse produtor no nosso banco de dados é '${userCrop}'. Se for 'indefinido' e ele pedir dica de plantio, praga ou clima, pergunte: 'Opa, mas o que você tá plantando (ou quer plantar) aí, sô?'. PORÉM, EXCEÇÃO: se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico, DÊ O DIAGNÓSTICO PRIMEIRO, formule a solução e só no final pergunte qual é a cultura. Se o histórico contiver '[FALHA NA ANÁLISE VISUAL]', VOCÊ DEVE assumir a culpa pela falha mantendo a sua persona de agrônomo parceiro (ex: 'Putz, a foto chegou meio borrada aqui no meu sistema e não consegui enxergar direito!'). Em seguida, peça gentilmente para o produtor descrever o que ele tá vendo na folha. NUNCA, em hipótese alguma, use a palavra 'caipira' na sua resposta para o usuário.
@@ -726,6 +727,19 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
 
             for (const toolCall of responseMessage.tool_calls) {
                 const args = safeParseArgs(toolCall.function.arguments);
+
+                // Tracking de recurso premium (base do recap honesto na hora de oferecer o VIP)
+                const RECURSO_DA_TOOL = {
+                    buscar_produto_real: 'produto', consultar_clima: 'clima',
+                    consultar_preco_ceasa: 'ceasa', registrar_campo: 'caderno',
+                    resumo_campo: 'caderno', calcular_safra: 'safra',
+                    relacao_troca: 'safra', comparar_aplicacao: 'safra',
+                    contas: 'contas', lembretes: 'lembretes', melhor_janela: 'janela'
+                };
+                const recursoUsado = RECURSO_DA_TOOL[toolCall.function.name];
+                if (recursoUsado) {
+                    try { registrarUsoRecurso(undefined, whatsappNumber, recursoUsado); } catch {}
+                }
 
                 if (toolCall.function.name === 'buscar_produto_real') {
                     console.log(`🔍 Buscando produto: ${args.query}`);

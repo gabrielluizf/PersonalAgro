@@ -118,6 +118,13 @@ Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação 
 - **Ledger de uso (`data/ai_uso.json`, fora do git)**: tokens reais de cada resposta + comando admin `/custos` (hoje + 7 dias + tetos grátis).
 - **Correção**: retry do `generateAgroResponse` preservava tudo menos `memory` — agora passa `memory` junto.
 
+## Fase 13: Persuasão honesta + blindagem anti-abuso (set/2026)
+- **Persuasão sem dark patterns (`persuasao.js`)**: urgência real (cota existe), prova real (recap do que ELE usou — zero número inventado), frequência limitada. Nudges sutis faltando 5 e 2 consultas; mensagem de transição 1x/mês ao cair no básico; pitch rotativo a cada 3ª resposta degradada; VIP nunca recebe pitch.
+- **Vendas no chat**: comando `QUERO VIP` (fora da cota) mostra preço + chave Pix (`PIX_CHAVE`); "paguei"/comprovante (texto ou foto, sem gastar IA) avisa o dono com `/vip número` pronto.
+- **Pitch saiu do prompt**: `DEGRADED_RULE` não vende mais (código controla frequência — LLM não sabe contar).
+- **Anti-abuso (`abuso.js`, pré-cota)**: grupos `@g.us` ignorados; rajada >6/min = strike (aviso → 2min → 15min, zera após 30min limpo); >5 mídias/10min = pausa; áudio >3min recusado; mesma msg 3x = pede reformulação. Dono isento.
+- **MENU** anuncia `QUERO VIP`; resumo de uso entra até na mensagem de bloqueio.
+
 
 
 
