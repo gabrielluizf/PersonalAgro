@@ -59,10 +59,10 @@ export function provedoresConfig() {
             keyEnv: 'CEREBRAS_API_KEY',
             trimHistory: 4, // free tier tem contexto menor — manda só o essencial
             models: {
-                router: process.env.CEREBRAS_MODEL_ROUTER || 'llama-3.1-8b',
-                main: process.env.CEREBRAS_MODEL_MAIN || 'qwen-3-32b',
-                format: process.env.CEREBRAS_MODEL_FORMAT || 'llama-3.1-8b',
-                leve: process.env.CEREBRAS_MODEL_LEVE || 'llama-3.1-8b'
+                router: process.env.CEREBRAS_MODEL_ROUTER || 'qwen-3.8-27b',
+                main: process.env.CEREBRAS_MODEL_MAIN || 'gpt-oss-120b',
+                format: process.env.CEREBRAS_MODEL_FORMAT || 'qwen-3.8-27b',
+                leve: process.env.CEREBRAS_MODEL_LEVE || 'qwen-3.8-27b'
             }
         }
     ];
@@ -91,6 +91,9 @@ export function classificarErro(status, message = '') {
     }
     if (status === 404 || /model_not_found|model not found|does not exist|not_found.*model/.test(m)) {
         return { acao: 'proximo', esperaMs: 60 * 60 * 1000, motivo: 'modelo não encontrado (nome pode estar velho)' };
+    }
+    if (status === 402 || /payment required|billing|quota.*exceed|credit/.test(m)) {
+        return { acao: 'proximo', esperaMs: 60 * 60 * 1000, motivo: 'cota/pagamento — ver aba billing do provedor' };
     }
     if (status === 400) {
         return { acao: 'proximo', esperaMs: 5 * 60 * 1000, motivo: 'requisição rejeitada (formato?)' };

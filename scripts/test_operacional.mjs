@@ -134,6 +134,7 @@ assert.equal(classificarErro(null, 'fetch failed').acao, 'proximo');
 assert.equal(classificarErro(401, 'invalid api key').acao, 'proximo');
 assert.ok(classificarErro(401, 'x').esperaMs >= classificarErro(429, 'x').esperaMs, 'auth tem que punir mais que rate limit');
 assert.equal(classificarErro(404, 'model_not_found').acao, 'proximo');
+assert.equal(classificarErro(402, 'Payment required to access this resource').acao, 'proximo');
 
 // provedores disponíveis respeitam chaves ausentes (sem vazar chave!)
 const disp = provedoresDisponiveis().map((p) => p.id);
