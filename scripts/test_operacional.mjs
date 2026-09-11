@@ -50,6 +50,9 @@ assert.equal(resumo.litros_totais, 40);
 assert.equal(resumo.custos_totais, 50);
 assert.match(formatarResumo(resumo), /Caderno/);
 assert.match(registrosParaCSV(lista), /^data;tipo;resumo;detalhes/);
+// anti formula-injection no CSV (Excel/Sheets não executa célula hostil)
+const csvMal = registrosParaCSV([{ data: '2026-09-11', tipo: 'observacao', resumo: '=HYPERLINK("http://x")', dados: {} }]);
+assert.match(csvMal, /"'=HYPERLINK/);
 
 // finance
 const safra = calcularSafra({ area_ha: 2, produtividade_por_ha: 60, unidade: 'sc', preco_por_unidade: 120, custos: [2000, 1500], frete_total: 300 });

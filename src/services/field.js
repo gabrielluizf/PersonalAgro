@@ -162,7 +162,10 @@ export function formatarResumo(resumo) {
 }
 
 function csvEscape(v) {
-    const s = String(v ?? '');
+    let s = String(v ?? '');
+    // Anti formula-injection: célula que começa com = + - @ (ou tab/CR) vira
+    // texto inofensivo no Excel/Sheets com apóstrofo inicial.
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

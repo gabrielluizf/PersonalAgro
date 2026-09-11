@@ -83,7 +83,9 @@ function resumoParaTecnico(history) {
 function caminhoCsvCaderno(numero) {
     const tmpDir = path.resolve('.tmp');
     if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
-    return path.join(tmpDir, `caderno_${numero}.csv`);
+    // Higieniza: nome do arquivo só com dígitos (JID nunca deve virar path).
+    const seguro = String(numero || 'usuario').replace(/\D/g, '') || 'usuario';
+    return path.join(tmpDir, `caderno_${seguro}.csv`);
 }
 
 export async function connectToWhatsApp() {

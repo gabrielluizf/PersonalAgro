@@ -5,6 +5,27 @@ import { getCurrentQR } from './services/whatsapp.js';
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Parser de query simples (querystring nativo): remove o `qs` da rota de
+// ataque — só precisamos de ?token=xxx, sem parsing de bracket-keys.
+app.set('query parser', 'simple');
+
+// Rate limit em memória só para a rota sensível /qr (anti brute-force no token).
+// Sem dependências: janela deslizante de 10 tentativas/min por IP.
+const qrHits = new Map();
+function qrRateLimit(req, res, next) {
+    const agora = Date.now();
+    const ip = req.ip || 'desconhecido';
+    const lista = (qrHits.get(ip) || []).filter((t) => agora - t < 60000);
+    if (lista.length >= 10) {
+        res.status(429).send('Calma lá. Tenta de novo em 1 minuto.');
+        return;
+    }
+    lista.push(agora);
+    qrHits.set(ip, lista);
+    if (qrHits.size > 500) qrHits.clear(); // teto anti-vazamento de memória
+    next();
+}
+
 app.get('/ping', (req, res) => {
     res.status(200).send('pong');
 });
@@ -12,7 +33,7 @@ app.get('/ping', (req, res) => {
 // Página com o QR Code do WhatsApp em imagem real (auto-atualiza a cada 40s).
 // PROTEGIDA POR TOKEN: quem escanear o QR vincula o número do bot a outro
 // celular (sequestro de sessão). Só o dono, com o QR_TOKEN do .env, pode ver.
-app.get('/qr', async (req, res) => {
+app.get('/qr', qrRateLimit, async (req, res) => {
     const token = req.query.token;
     const esperado = process.env.QR_TOKEN;
 
@@ -50,7 +71,8 @@ export function startServer() {
     app.listen(PORT, () => {
         console.log(`🌐 Servidor Web Express rodando na porta ${PORT} (Health Check: /ping)`);
         if (process.env.QR_TOKEN) {
-            console.log(`🔐 QR protegido: /qr?token=${process.env.QR_TOKEN}`);
+            // NUNCA loga o token inteiro: log é lido por gente e fica em arquivo.
+            console.log(`🔐 QR protegido por token (/qr?token=***${process.env.QR_TOKEN.slice(-3)})`);
         } else {
             console.log('⚠️ QR_TOKEN não definido no .env — a rota /qr está BLOQUEADA. Defina QR_TOKEN para usar.');
         }
