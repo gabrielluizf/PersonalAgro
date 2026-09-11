@@ -15,7 +15,7 @@ export function startBackup() {
         const hoje = new Date().toISOString().slice(0, 10);
         const dest = path.join(BACKUP_DIR, `auth_${hoje}.tar.gz`);
 
-        exec(`tar -czf "${dest}" auth_info_baileys`, (err) => {
+        exec(`tar -czf "${dest}" auth_info_baileys data`, (err) => {
             if (err) {
                 console.error('💾 Backup da sessão falhou:', err.message);
                 return;

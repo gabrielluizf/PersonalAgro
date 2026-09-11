@@ -3,7 +3,9 @@ import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
-import { setProactiveOptin } from './database.js';
+import { setProactiveOptin, salvarNota, apagarPerfil } from './database.js';
+import { apagarDadosLocais } from './opsStore.js';
+import { listarRegistros, registrosParaCSV } from './field.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
 
@@ -65,6 +67,23 @@ function safeUnlink(filePath) {
     try {
         fs.unlinkSync(filePath);
     } catch {}
+}
+
+// Resumo técnico curto para levar ao agrônomo/veterinário/Emater
+function resumoParaTecnico(history) {
+    const falas = (history || []).slice(-8).map((m) => {
+        const quem = m.role === 'user' ? 'Produtor' : 'Zé Agro';
+        const texto = String(m.content || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+        return texto ? `${quem}: ${texto}` : null;
+    }).filter(Boolean);
+    if (falas.length === 0) return null;
+    return `*🧑‍🌾 Resumo para levar ao técnico*\n${falas.join('\n')}\n\nLeva esse resumo + fotos para agrônomo, veterinário ou Emater. Se for suspeita grave, não espera.`;
+}
+
+function caminhoCsvCaderno(numero) {
+    const tmpDir = path.resolve('.tmp');
+    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir);
+    return path.join(tmpDir, `caderno_${numero}.csv`);
 }
 
 export async function connectToWhatsApp() {
@@ -169,7 +188,7 @@ export async function connectToWhatsApp() {
             }
 
             const comando = rawText.toUpperCase();
-            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA'].includes(comando)) {
+            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA', 'APAGAR MEUS DADOS', 'FALAR COM TECNICO'].includes(comando)) {
                 if (comando === 'MENU' || comando === 'AJUDA') {
                     console.log(`Menu solicitado por ${whatsappNumber}`);
                     const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DO CAMPO
@@ -180,11 +199,44 @@ export async function connectToWhatsApp() {
 🐄 Gado de corte e leite: carrapato, pastagem, ordenha, raças
 💳 Crédito Pronaf: te explico as linhas e o que o banco pede
 🛒 Produto com link de compra: "quanto tá o óleo de neem?"
+📓 Caderno de campo: "registra que abasteci..." • "meu resumo" • EXPORTAR CSV
+⏰ Lembretes: "me lembra de..." • MEUS LEMBRETES
+💵 Contas e safra: "calcula minha margem" • "conta luz..." • "relação de troca"
 🌅 Aviso do tempo toda manhã às 6h: mande QUERO AVISO
+🧑‍🌾 Resumo técnico: FALAR COM TECNICO
+🔒 Privacidade: APAGAR MEUS DADOS apaga tudo
 💎 VIP R$ 84,99/mês: tudo isso ILIMITADO
 
 20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando aí?`;
                     await sendHumanLike(sock, sender, menu, msg);
+                    return;
+                }
+                if (comando === 'APAGAR MEUS DADOS') {
+                    console.log(`🗑️ Autoatendimento LGPD: apagando dados de ${whatsappNumber}`);
+                    try {
+                        await apagarPerfil(whatsappNumber);
+                    } catch (e) {
+                        console.error('Falha ao apagar perfil:', e.message);
+                    }
+                    try {
+                        apagarDadosLocais(whatsappNumber);
+                    } catch (e) {
+                        console.error('Falha ao apagar dados locais:', e.message);
+                    }
+                    userSessions.delete(whatsappNumber);
+                    await sendHumanLike(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg);
+                    return;
+                }
+                if (comando === 'FALAR COM TECNICO') {
+                    const resumo = resumoParaTecnico(userSessions.get(whatsappNumber));
+                    try {
+                        await salvarNota(whatsappNumber, 'Pediu resumo técnico para levar a agrônomo/veterinário/Emater.');
+                    } catch {}
+                    if (!resumo) {
+                        await sendHumanLike(sock, sender, 'Fechado. Me conta rapidinho o que tá acontecendo (cultura/animal, sintoma e quando começou) que eu monto um resumo técnico pra você levar ao agrônomo, veterinário ou Emater.', msg);
+                        return;
+                    }
+                    await sendHumanLike(sock, sender, resumo, msg);
                     return;
                 }
                 const ativando = comando === 'QUERO AVISO';
@@ -204,6 +256,29 @@ export async function connectToWhatsApp() {
             // Bloqueado: responde com o texto vendedor
             await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
         } else {
+            // Exportação do caderno em CSV (conta como mensagem, fora da IA)
+            if (comando.startsWith('EXPORTAR CSV')) {
+                const diasMatch = comando.match(/(\d{1,3})/);
+                const dias = diasMatch ? Math.max(1, Math.min(90, Number(diasMatch[1]))) : 30;
+                const registros = listarRegistros(undefined, whatsappNumber, dias);
+                if (registros.length === 0) {
+                    await sendHumanLike(sock, sender, '📓 Teu caderno tá vazio nesse período. Manda "registra: abasteci 40 litros de diesel no trator" que eu anoto.', msg);
+                    return;
+                }
+                const csvPath = caminhoCsvCaderno(whatsappNumber);
+                fs.writeFileSync(csvPath, registrosParaCSV(registros), 'utf-8');
+                try {
+                    await sock.sendMessage(sender, {
+                        document: fs.readFileSync(csvPath),
+                        mimetype: 'text/csv',
+                        fileName: `caderno_ze_agro_${dias}d.csv`,
+                        caption: `📓 Teu caderno dos últimos ${dias} dias (${registros.length} registros).`
+                    }, { quoted: msg });
+                } finally {
+                    safeUnlink(csvPath);
+                }
+                return;
+            }
             // Lead novo: boas-vindas do Zé Agro antes de responder o que ele pediu
             if (check.isNew) {
                 console.log(`🎉 Novo lead: ${whatsappNumber} — enviando boas-vindas`);
@@ -216,12 +291,13 @@ export async function connectToWhatsApp() {
 🐄 *Gado de corte e leite*: carrapato, pastagem, ordenha, raças
 💳 *Crédito Pronaf*: te explico as linhas e o que o banco pede
 🛒 *Acho o produto* que você precisa com link de compra
+📓 *Caderno, lembretes e contas*: registra operação, cria lembrete e calcula margem
 🌅 *Aviso matinal* com o tempo do teu lado: mande QUERO AVISO
 
 Tudo isso com *20 consultas grátis por mês*, com tudo liberado. Passou disso eu continuo te ajudando no modo básico — ou vira *VIP* (R$ 84,99/mês) e não passa perrengue.
 
 Manda *MENU* quando quiser rever tudo.
-(Seu número fica só pra te identificar aqui — pra apagar seus dados é só pedir.)
+(Seu número fica só pra te identificar aqui — pra apagar tudo é só mandar APAGAR MEUS DADOS.)
 
 Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                 await sendHumanLike(sock, sender, boasVindas, msg);
@@ -360,7 +436,7 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
             
             if (msgType === 'audioMessage' && !check.degraded) {
                 console.log('Gerando áudio de resposta...');
-                const audioFilePath = await generateAudioResponse(aiResponse);
+                const audioFilePath = await generateAudioResponse(cleanResponse);
                 if (audioFilePath) {
                     await sock.sendMessage(sender, {
                         audio: { url: audioFilePath },

@@ -97,6 +97,17 @@ Baseado em `docs/08-RESEARCH_PAINS.md` (IPEA: 80% das fazendas sem orientação 
 - **Boas-vindas vitrine**: card de onboarding com todas as funções em negrito do WhatsApp (*renderiza no app*), cota grátis e pitch do VIP.
 - **Correções**: parser da CEASA (embalagem minúscula quebrava o regex), `data/` fora do git.
 
+## Fase 11: Operação, Dinheiro e Rotina (set/2026)
+- **Caderno de campo (`field.js` + `opsStore.js`)**: parser PT-BR de registros (abastecimento, manutenção, aplicação, estoque, colheita, plantio, observação) com data; resumo de 7/30 dias com totais de litros/custos; `EXPORTAR CSV` envia planilha como documento no WhatsApp. Persistência local em `data/` (fora do git, incluída no backup diário).
+- **Calculadora de safra (`finance.js`)**: receita, margem, margem %, custo/ha e ponto de equilíbrio só com números do produtor + `AVISO_FINANCEIRO` educativo (sem recomendação financeira, sem promessa de crédito). Relação de troca e comparador de custo por hectare (usa só dose informada — nunca inventa dose).
+- **Contas a pagar/receber**: criar/listar/baixar com vencimento, situação (vencida/vence hoje/a vencer) e digest no aviso matinal.
+- **Lembretes opt-in (`reminders.js` + `datas.js`)**: linguagem natural ("amanhã 6h", "sexta 9h", "dia 10", ISO), recorrência diária/semanal; avisos saem SÓ no digest da manhã (sem spam). Parser coberto por testes com data fixa.
+- **Confiança calibrada**: `CONFIANCA_RULE` (alta/média/baixa + pedido do dado faltante), `FALAR COM TECNICO` gera resumo pronto pra Emater/veterinário e salva nota.
+- **Melhor janela (`janela.js`)**: pulverizar/plantar/colher/irrigar com a previsão de 7 dias existente, regras conservadoras, sem inventar vento/umidade.
+- **Privacidade self-service**: `APAGAR MEUS DADOS` apaga perfil Supabase + caderno/lembretes/contas locais + sessão, mesmo fora da cota.
+- **Resiliência Supabase**: `subscription.js` com quota local de emergência (`data/quota_fallback.json`) quando o banco está inacessível — mesma regra 20+30, nunca VIP. Testado com o banco fora do ar.
+- **Áudio limpo**: resposta de voz agora usa o texto sem marcadores internos (`[PRODUCT_IMAGE:...]`).
+
 
 
 

@@ -1,7 +1,48 @@
 import { supabase } from '../config/supabase.js';
+import { createJsonStore } from '../services/opsStore.js';
+import path from 'path';
 
 const FREE_MONTHLY_QUOTA = 20;
 const CYCLE_DAYS = 30;
+
+// Quota local de emergência (data/quota_fallback.json, fora do git).
+// Usada SOMENTE quando o Supabase está inacessível (rede/DNS/pausado).
+// Mesma regra: 20/mês + 30 simples, nunca VIP.
+const quotaLocal = createJsonStore(path.resolve('./data/quota_fallback.json'));
+
+function isNetworkError(error) {
+    const msg = String(error?.message || error || '').toLowerCase();
+    return /fetch failed|enotfound|eai_again|econnreset|etimedout|network|socket|timeout/.test(msg);
+}
+
+function checkLocalQuota(whatsappNumber, isNewLead = false) {
+    const agora = new Date();
+    let reg = quotaLocal.list((r) => r.numero === whatsappNumber)[0];
+    if (!reg) {
+        reg = quotaLocal.add({
+            numero: whatsappNumber,
+            messages_used: 0,
+            quota_reset_at: new Date(agora.getTime() + CYCLE_DAYS * 24 * 60 * 60 * 1000).toISOString()
+        });
+        isNewLead = true;
+    }
+    if (reg.quota_reset_at && new Date(reg.quota_reset_at) <= agora) {
+        const nextReset = new Date(agora.getTime() + CYCLE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+        quotaLocal.update(reg.id, { messages_used: 0, quota_reset_at: nextReset });
+        reg = { ...reg, messages_used: 0, quota_reset_at: nextReset };
+    }
+    const used = reg.messages_used || 0;
+    const base = { selectedCrop: 'indefinido', userVariety: 'indefinido', city: null, notes: null, isNew: isNewLead, offline: true };
+    if (used < FREE_MONTHLY_QUOTA) {
+        quotaLocal.update(reg.id, { messages_used: used + 1 });
+        return { allowed: true, planType: 'low_ticket', degraded: false, remaining: FREE_MONTHLY_QUOTA - used - 1, ...base };
+    }
+    if (used < FREE_MONTHLY_QUOTA + 30) {
+        quotaLocal.update(reg.id, { messages_used: used + 1 });
+        return { allowed: true, planType: 'low_ticket', degraded: true, remaining: 0, ...base };
+    }
+    return { allowed: false, reply: "🌾 Opa! Você usou bastante o Zé Agro este mês, sô 😅 O ciclo renova sozinho em breve. Mande MENU pra relembrar o que tem." };
+}
 
 export async function checkMessageLimit(whatsappNumber) {
   try {
@@ -19,6 +60,12 @@ export async function checkMessageLimit(whatsappNumber) {
       if (error.code === 'PGRST205') {
         console.log("⚠️ AVISO CRÍTICO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (plano low_ticket, limite padrão).");
         return { allowed: true, planType: 'low_ticket', selectedCrop: 'indefinido', userVariety: 'indefinido', degraded: false, remaining: FREE_MONTHLY_QUOTA };
+      }
+
+      // Supabase fora do ar (rede/DNS/projeto pausado): quota local, mesma regra, nunca VIP
+      if (isNetworkError(error)) {
+        console.log('⚠️ Supabase inacessível — usando quota local de emergência (low_ticket, sem VIP).');
+        return checkLocalQuota(whatsappNumber);
       }
 
       return { allowed: false, reply: "🌾 Opa! Tivemos um problema no sistema. Tente novamente mais tarde." };
@@ -122,6 +169,10 @@ export async function checkMessageLimit(whatsappNumber) {
     };
   } catch (err) {
     console.error('Erro no middleware subscription:', err);
+    if (isNetworkError(err)) {
+      console.log('⚠️ Supabase inacessível (exceção) — usando quota local de emergência.');
+      return checkLocalQuota(whatsappNumber);
+    }
     return { allowed: false, reply: "🌾 Opa! Nosso sistema está passando por instabilidades. Retorne em breve." };
   }
 }

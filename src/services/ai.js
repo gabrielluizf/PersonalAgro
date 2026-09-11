@@ -5,6 +5,10 @@ import dotenv from 'dotenv';
 import { searchProduto, formatarProdutos, getMelhorImagem } from './shopping.js';
 import { getWeatherAndRainRisk } from './weather.js';
 import { salvarCulturaEVariedade, salvarCidade, salvarNota } from './database.js';
+import { salvarRegistroCampo, listarRegistros, resumirRegistros, formatarResumo } from './field.js';
+import { calcularSafra, formatarCalculoSafra, relacaoTroca, formatarRelacaoTroca, compararCustoAplicacao, formatarComparacaoAplicacao, criarConta, listarContas, baixarConta, formatarContas } from './finance.js';
+import { criarLembrete, listarLembretes, cancelarLembrete, formatarLembretes } from './reminders.js';
+import { melhorJanela, formatarJanela } from './janela.js';
 import { consultarPrecoCeasa } from './market.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getTodayContext } from './moon.js';
@@ -169,6 +173,12 @@ const TRUST_RULE = `CONFIANÇA E HONESTIDADE (OBRIGATÓRIO — produtor desconfi
 - Defensivo fora do que a bula permite (uso off-label) é ILEGAL: nunca sugira.
 - Em problema grave (planta morta em massa, animal morrendo, suspeita de doença de notificação como brucelose), recomende técnico presencial ou a Emater SEM enrolação.`;
 
+const FINANCE_RULE = `DINHEIRO COM RESPONSABILIDADE: cálculos de safra, margem, relação de troca e contas são EDUCATIVOS, nunca recomendação financeira. Use apenas números dados pelo produtor; se faltar custo, peça antes de concluir. Em dívida, crédito ou renegociação, oriente a procurar banco, contador, advogado ou Emater. Nunca prometa aprovação de crédito.`;
+
+const CONFIANCA_RULE = `NÍVEL DE CONFIANÇA: em diagnóstico ou recomendação importante, diga se a confiança é alta, média ou baixa. Se for média/baixa ou faltar dado essencial (cultura, estágio, sintoma, foto de outra parte), peça exatamente o que falta antes de fechar o diagnóstico. Em caso grave ou incerto, monte um resumo técnico curto para o produtor levar ao agrônomo, veterinário ou Emater.`;
+
+const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de campo, contas, lembretes ou cálculos, use linhas curtas com rótulos (*Caderno*, *Contas*, *Lembretes*, *Conta da safra*), números exatos e nada inventado. Para planilha do caderno, diga: "manda EXPORTAR CSV".`;
+
 const DEGRADED_RULE = `MODO ECONÔMICO ATIVO: este usuário estourou as 20 consultas grátis do mês. Regras:
 - Responda em no máximo 2-3 linhas, conselho básico e prático que você mesmo souber, SEM usar nenhuma ferramenta.
 - No final, convide pro Premium (R$ 84,99/mês) de forma natural e variada, lembrando que ele destrava: análise de foto da lavoura, resposta em áudio, clima em tempo real e link de compra dos produtos. Nunca use a mesma frase de convite duas vezes seguidas (o histórico mostra as anteriores).
@@ -273,6 +283,12 @@ ${SAFETY_RULE}
 
 ${TRUST_RULE}
 
+${FINANCE_RULE}
+
+${CONFIANCA_RULE}
+
+${DADOS_OPERACIONAIS_RULE}
+
 ${HUMAN_STYLE_RULE}
 ${degradedBlock}
 ${memoryBlock}
@@ -316,6 +332,12 @@ ${SAFETY_RULE}
 
 ${TRUST_RULE}
 
+${FINANCE_RULE}
+
+${CONFIANCA_RULE}
+
+${DADOS_OPERACIONAIS_RULE}
+
 ${HUMAN_STYLE_RULE}
 ${degradedBlock}
 ${memoryBlock}
@@ -337,7 +359,7 @@ const TOOLS = [
         type: 'function',
         function: {
             name: 'buscar_produto_real',
-            description: 'Busca produtos no Agrofy (maior marketplace do agro no Brasil) — retorna nome, preço, loja, cidade e link real. Use quando o usuário quer comprar, pede link, ou quando fizer sentido oferecer onde encontrar o insumo/agrotóxico/ferramenta mencionado.',
+            description: 'Busca produtos no marketplace do agro — retorna nome, loja, link real e imagem quando disponível. Use quando o usuário quer comprar, pede link, ou quando fizer sentido oferecer onde encontrar o insumo/agrotóxico/ferramenta mencionado.',
             parameters: {
                 type: 'object',
                 properties: {
@@ -440,6 +462,158 @@ const TOOLS = [
                     }
                 },
                 required: ['nota']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'registrar_campo',
+            description: 'Caderno de campo: registra abastecimento, manutenção, aplicação, estoque, colheita, plantio ou observação com a data de hoje, sem o produtor parar o serviço.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    texto: { type: 'string', description: "O que aconteceu, nas palavras do produtor (ex: 'abasteci 40 litros de diesel no trator')." },
+                    tipo: { type: 'string', description: 'Opcional: abastecimento, manutencao, aplicacao, estoque, colheita, plantio ou observacao.' },
+                    data: { type: 'string', description: 'Opcional: data em AAAA-MM-DD. Padrão: hoje.' }
+                },
+                required: ['texto']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'resumo_campo',
+            description: 'Resume o caderno de campo dos últimos dias (totais de litros/custos e registros recentes). Para planilha CSV, oriente a mandar EXPORTAR CSV.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    periodo_dias: { type: 'number', description: 'Opcional: 7 ou 30. Padrão: 7.' }
+                },
+                required: []
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'calcular_safra',
+            description: 'Calculadora educativa de safra: receita, custo, margem, custo por hectare e ponto de equilíbrio. Use só números do produtor. Não é recomendação financeira.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    area_ha: { type: 'number', description: 'Área em hectares.' },
+                    produtividade_por_ha: { type: 'number', description: 'Produtividade por hectare na mesma unidade do preço.' },
+                    unidade: { type: 'string', description: 'Opcional: sc, kg, cx, L, @. Padrão: un.' },
+                    preco_por_unidade: { type: 'number', description: 'Preço de venda por unidade.' },
+                    custo_total: { type: 'number', description: 'Opcional: custo total já somado.' },
+                    custos: { type: 'array', items: { type: 'number' }, description: 'Opcional: lista de custos para somar.' },
+                    frete_total: { type: 'number', description: 'Opcional: frete total.' },
+                    outros: { type: 'number', description: 'Opcional: outros custos.' }
+                },
+                required: ['area_ha', 'produtividade_por_ha', 'preco_por_unidade']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'relacao_troca',
+            description: 'Relação de troca: quantas unidades do produto são necessárias para comprar uma unidade do insumo.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    preco_produto: { type: 'number', description: 'Preço por unidade do que o produtor vende.' },
+                    preco_insumo: { type: 'number', description: 'Preço por unidade do insumo.' },
+                    unidade_produto: { type: 'string', description: 'Opcional. Padrão: un.' },
+                    unidade_insumo: { type: 'string', description: 'Opcional. Padrão: un.' }
+                },
+                required: ['preco_produto', 'preco_insumo']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'comparar_aplicacao',
+            description: 'Compara custo por hectare entre opções de produto usando a dose informada pelo produtor. Nunca inventa dose.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    area_ha: { type: 'number', description: 'Área em hectares.' },
+                    opcoes: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                nome: { type: 'string' },
+                                preco_embalagem: { type: 'number' },
+                                tamanho_embalagem: { type: 'number' },
+                                dose_por_ha: { type: 'number' },
+                                unidade_embalagem: { type: 'string' },
+                                unidade_dose: { type: 'string' }
+                            },
+                            required: ['nome', 'preco_embalagem', 'tamanho_embalagem', 'dose_por_ha']
+                        },
+                        description: 'Até 5 opções com preço, tamanho da embalagem e dose por hectare.'
+                    }
+                },
+                required: ['area_ha', 'opcoes']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'contas',
+            description: 'Contas a pagar/receber: criar, listar pendentes/vencidas ou dar baixa. Educativo, sem acesso a banco.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    acao: { type: 'string', description: 'criar, listar ou baixar.' },
+                    descricao: { type: 'string', description: 'Para criar (ex: luz, diesel, leite).' },
+                    valor: { type: 'number', description: 'Para criar.' },
+                    vencimento: { type: 'string', description: 'Para criar, em AAAA-MM-DD.' },
+                    tipo: { type: 'string', description: 'Para criar: pagar ou receber. Padrão: pagar.' },
+                    status: { type: 'string', description: 'Para listar: pendente, paga, cancelada ou todas. Para baixar: paga ou cancelada.' },
+                    id: { type: 'string', description: 'Para baixar.' }
+                },
+                required: ['acao']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'lembretes',
+            description: 'Lembretes opt-in: criar, listar ou cancelar. Avisos saem no resumo da manhã, sem spam.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    acao: { type: 'string', description: 'criar, listar ou cancelar.' },
+                    texto: { type: 'string', description: 'Para criar (ex: vacinar o gado).' },
+                    quando: { type: 'string', description: 'Para criar: "amanhã 6h", "sexta 9h", "dia 10" ou AAAA-MM-DD.' },
+                    recorrencia: { type: 'string', description: 'Para criar: nenhuma, diaria ou semanal. Padrão: nenhuma.' },
+                    id: { type: 'string', description: 'Para cancelar.' }
+                },
+                required: ['acao']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'melhor_janela',
+            description: 'Melhor janela de manejo com a previsão de 7 dias: pulverizar, plantar, colher ou irrigar. Conservador, sem inventar vento/umidade.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    cidade: { type: 'string', description: 'Cidade. Se ausente, usa a cidade salva do produtor quando houver.' },
+                    operacao: { type: 'string', description: 'pulverizar, plantar, colher ou irrigar.' },
+                    dias: { type: 'number', description: 'Opcional: até 7. Padrão: 7.' }
+                },
+                required: ['operacao']
             }
         }
     }
@@ -556,6 +730,80 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                         role: 'tool',
                         tool_call_id: toolCall.id,
                         content: JSON.stringify({ status: "Fato memorizado na memória de longo prazo do produtor." })
+                    });
+                } else if (toolCall.function.name === 'registrar_campo') {
+                    console.log(`📓 Caderno de campo para ${whatsappNumber}: ${args.texto}`);
+                    const rc = salvarRegistroCampo(undefined, whatsappNumber, args.texto, { tipo: args.tipo, data: args.data });
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify(rc.ok ? { status: `Anotado no caderno: ${rc.registro.resumo}`, registro: rc.registro } : { status: rc.erro })
+                    });
+                } else if (toolCall.function.name === 'resumo_campo') {
+                    const dias = Math.max(1, Math.min(60, Number(args.periodo_dias) || 7));
+                    const registros = listarRegistros(undefined, whatsappNumber, dias);
+                    const resumo = resumirRegistros(registros, dias);
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resumo, texto: formatarResumo(resumo) })
+                    });
+                } else if (toolCall.function.name === 'calcular_safra') {
+                    const r = calcularSafra(args || {});
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resultado: r, texto: formatarCalculoSafra(r) })
+                    });
+                } else if (toolCall.function.name === 'relacao_troca') {
+                    const r = relacaoTroca(args?.preco_produto, args?.preco_insumo, args?.unidade_produto, args?.unidade_insumo);
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resultado: r, texto: formatarRelacaoTroca(r) })
+                    });
+                } else if (toolCall.function.name === 'comparar_aplicacao') {
+                    const r = compararCustoAplicacao(args?.area_ha, args?.opcoes);
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resultado: r, texto: formatarComparacaoAplicacao(r) })
+                    });
+                } else if (toolCall.function.name === 'contas') {
+                    const acao = String(args?.acao || '').toLowerCase();
+                    if (acao === 'criar') {
+                        const r = criarConta(undefined, { numero: whatsappNumber, descricao: args?.descricao, valor: args?.valor, vencimento: args?.vencimento, tipo: args?.tipo || 'pagar' });
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(r) });
+                    } else if (acao === 'listar') {
+                        const lista = listarContas(undefined, { numero: whatsappNumber, status: args?.status || 'pendente' });
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify({ contas: lista, texto: formatarContas(lista) }) });
+                    } else if (acao === 'baixar') {
+                        const r = baixarConta(undefined, whatsappNumber, args?.id, args?.status || 'paga');
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(r) });
+                    } else {
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify({ status: 'Ação inválida: usa criar, listar ou baixar.' }) });
+                    }
+                } else if (toolCall.function.name === 'lembretes') {
+                    const acao = String(args?.acao || '').toLowerCase();
+                    if (acao === 'criar') {
+                        const r = criarLembrete(undefined, { numero: whatsappNumber, texto: args?.texto, quando: args?.quando, recorrencia: args?.recorrencia || 'nenhuma' });
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(r) });
+                    } else if (acao === 'listar') {
+                        const lista = listarLembretes(undefined, { numero: whatsappNumber });
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify({ lembretes: lista, texto: formatarLembretes(lista) }) });
+                    } else if (acao === 'cancelar') {
+                        const r = cancelarLembrete(undefined, whatsappNumber, args?.id);
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(r) });
+                    } else {
+                        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify({ status: 'Ação inválida: usa criar, listar ou cancelar.' }) });
+                    }
+                } else if (toolCall.function.name === 'melhor_janela') {
+                    const cidade = args?.cidade || memory?.city;
+                    const r = await melhorJanela(cidade, String(args?.operacao || '').toLowerCase(), args?.dias);
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resultado: r, texto: formatarJanela(r) })
                     });
                 } else {
                     // Tool desconhecida: devolve vazio pra não travar a conversa final

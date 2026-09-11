@@ -1,5 +1,7 @@
 import cron from 'node-cron';
 import { listarUsuariosProativos } from './database.js';
+import { lembretesParaDigest, aplicarDigestLembretes } from './reminders.js';
+import { contasParaDigest, fmtBRL } from './finance.js';
 import { getWeatherAndRainRisk } from './weather.js';
 import { getMoonPhase } from './moon.js';
 import { getActiveSock } from './whatsapp.js';
@@ -93,10 +95,38 @@ export function startBroadcast() {
                         }
                     }
 
-                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${alertaAmanha}${alertaGeada}${alertaVeranico}${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}Pra parar os avisos, manda PARAR AVISO.`;
+                    const texto = `☀️ Bom dia! Toque do Zé Agro pra ${user.city}: ${weather.temperaturaAtual} e ${weather.chanceDeChuva} de chance de chuva. ${alertaAmanha}${alertaGeada}${alertaVeranico}${lua.emoji} Lua ${lua.nome} — ${lua.orientacao}. ${cultura}`;
+
+                    // Digest operacional opt-in: lembretes do dia + contas próximas (sem spam)
+                    const hojeDigest = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+                    let lembretes = [];
+                    let opsTexto = '';
+                    try {
+                        lembretes = lembretesParaDigest(undefined, user.whatsapp_number, hojeDigest);
+                        if (lembretes.length > 0) {
+                            const top = lembretes.slice(0, 2).map((l) => l.texto).join(' • ');
+                            opsTexto += `⏰ Lembretes: ${top}${lembretes.length > 2 ? ` (+${lembretes.length - 2})` : ''} `;
+                        }
+                    } catch (e) {
+                        console.error(`Digest de lembretes falhou para ${user.whatsapp_number}:`, e.message);
+                    }
+                    try {
+                        const contas = contasParaDigest(undefined, user.whatsapp_number, hojeDigest, 7);
+                        if (contas.length > 0) {
+                            const top = contas.slice(0, 2).map((c) => `${c.descricao} ${fmtBRL(c.valor)}`).join(' • ');
+                            opsTexto += `💵 Contas: ${top}${contas.length > 2 ? ` (+${contas.length - 2})` : ''} `;
+                        }
+                    } catch (e) {
+                        console.error(`Digest de contas falhou para ${user.whatsapp_number}:`, e.message);
+                    }
+
+                    const textoFinal = `${texto}${opsTexto}Pra parar os avisos, manda PARAR AVISO.`;
 
                     const jid = `${user.whatsapp_number}@s.whatsapp.net`;
-                    await sock.sendMessage(jid, { text: texto });
+                    await sock.sendMessage(jid, { text: textoFinal });
+                    if (lembretes.length > 0) {
+                        aplicarDigestLembretes(undefined, lembretes, hojeDigest);
+                    }
                     console.log(`✅ Aviso enviado para ${user.whatsapp_number} (${user.city})`);
                 } catch (e) {
                     console.error(`Falha ao enviar aviso para ${user.whatsapp_number}:`, e.message);

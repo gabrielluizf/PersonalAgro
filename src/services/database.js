@@ -70,8 +70,7 @@ export async function salvarNota(whatsappNumber, nota) {
     }
 }
 
-export async function setProactiveOptin(whatsappNumber, optin) {
-    try {
+export async function setProactiveOptin(whatsappNumber, optin) {    try {
         const { error } = await supabase
             .from('profiles')
             .update({ proactive_optin: optin })
@@ -85,6 +84,25 @@ export async function setProactiveOptin(whatsappNumber, optin) {
     } catch (err) {
         console.error("Exceção ao salvar opt-in:", err);
         return false;
+    }
+}
+
+// Apaga o perfil do próprio usuário (autoatendimento de privacidade)
+export async function apagarPerfil(whatsappNumber) {
+    try {
+        const { error } = await supabase
+            .from('profiles')
+            .delete()
+            .eq('whatsapp_number', whatsappNumber);
+
+        if (error) {
+            console.error("Erro ao apagar perfil no banco:", error);
+            return { ok: false, erro: error.message };
+        }
+        return { ok: true };
+    } catch (err) {
+        console.error("Exceção ao apagar perfil:", err);
+        return { ok: false, erro: err.message };
     }
 }
 
