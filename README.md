@@ -1,5 +1,12 @@
 # Personal Agro — "Zé Agro" 🌾
 
+> 🚀 **PersonalAgro 2.0 em Desenvolvimento!**
+> Estamos construindo a versão 2.0 na branch [`v2.0`](https://github.com/cauacreis/PersonalAgro/tree/v2.0).
+> - 📖 **Novo no projeto?** Leia o [Manual de Onboarding para Colaboradores](docs/v2.0/ONBOARDING.md).
+> - 🔗 **Como conectar no GitHub?** Veja o [Passo a Passo de Acesso e Convite](docs/v2.0/CONECTAR_GITHUB.md).
+> - 🤝 **Vai contribuir com código?** Confira o [Guia de Contribuição (CONTRIBUTING.md)](CONTRIBUTING.md).
+> - 🗺️ **Roadmap da V2:** Veja os planos em [Visão e Roadmap V2.0](docs/v2.0/README.md).
+
 Bot de WhatsApp com IA para consultoria agronômica de pequenos produtores rurais. Especialistas por cultura (banana, milho, feijão, soja, café, tomate, mandioca e citros), diagnóstico de plantas por foto, respostas em áudio, clima com 7 dias de previsão, fase da lua em tempo real e busca de produtos com link de compra.
 
 ## Stack
