@@ -15,3 +15,4 @@ Esta pasta reúne a estratégia, a análise crítica, a arquitetura técnica, os
 - [01 — Corte de Escopo e NASA Earth](validacao-space-apps/01-CORTE-DE-ESCOPO-E-NASA-EARTH.md)
 - [02 — Roteiro de Teste (5 min) e Ficha de Evidências](validacao-space-apps/02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md)
 - [03 — Roteiro de Pitch e Demo Ao Vivo](validacao-space-apps/03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md)
+- [04 — Divisão de Tasks para os 3 Programadores (Zero Conflito)](validacao-space-apps/04-DIVISAO-DE-TASKS-3-DEVS.md)

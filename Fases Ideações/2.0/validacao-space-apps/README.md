@@ -8,6 +8,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 2. [01 — Corte de Escopo (48h) e Acesso Prático ao NASA Earth](01-CORTE-DE-ESCOPO-E-NASA-EARTH.md) — matriz *Faz / Finge / Fica de Fora* e justificativa técnica das APIs abertas sem chave (**NASA POWER** + **NASA GIBS** + **Open-Meteo 14d**).
 3. [02 — Kit Completo de Validação (Roteiro de 5 min e Fichas)](02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md) — Mapa de Suposições, Cartão de Teste pré-definido, roteiro palavra por palavra e Ficha de Evidências (`v1 → v2`).
 4. [03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo](03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md) — fala cronometrada para os jurados e plano de demo (`/rotacao` + WhatsApp).
+5. [04 — Divisão de Tasks para os 3 Programadores](04-DIVISAO-DE-TASKS-3-DEVS.md) — partilha por arquivos isolados (zero conflito de Git), checklists individuais e cronograma em 4 sprints.
 
 ## Atalhos Relacionados no Repositório
 
