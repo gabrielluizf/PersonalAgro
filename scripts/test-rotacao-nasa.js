@@ -495,6 +495,30 @@ async function runTests() {
     assert.match(textoJanela, /ficar em contato/i);
     assert.match(textoJanela, /6h da manhã/);
 
+    // Grafia rural ("blaquiara") e pergunta de acompanhamento após diagnóstico de rotação não repetem o diagnóstico inicial
+    const reqBlaquiara = interpretarMensagemRotacao('Como funcionar o plantio de blaquiara', null, 'indefinido', histConviteProf);
+    assert.equal(reqBlaquiara?.tipo, 'comando_rotacao');
+    assert.equal(reqBlaquiara?.modo, 'manejo');
+    assert.equal(reqBlaquiara?.culturaAlvo, 'braquiaria');
+    assert.equal(reqBlaquiara?.cidade, 'Rio Verde');
+    assert.equal(reqBlaquiara?.culturaAnterior, 'soja');
+
+    assert.equal(conversaPedeRotacao([
+        ...histConviteProf,
+        { role: 'user', content: 'Como funcionar o plantio de blaquiara' }
+    ]), false);
+
+    const histAposManejo = [
+        ...histConviteProf,
+        { role: 'user', content: 'Como funcionar o plantio de blaquiara' },
+        { role: 'assistant', content: formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'manejo', 'braquiaria') }
+    ];
+    const reqCustoAposManejo = interpretarMensagemRotacao('e o custo?', null, 'indefinido', histAposManejo);
+    assert.equal(reqCustoAposManejo?.tipo, 'comando_rotacao');
+    assert.equal(reqCustoAposManejo?.modo, 'custo');
+    assert.equal(reqCustoAposManejo?.culturaAlvo, 'braquiaria');
+    assert.equal(reqCustoAposManejo?.culturaAnterior, 'soja');
+
     // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
     const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);
     try {
