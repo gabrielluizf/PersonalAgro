@@ -14,7 +14,10 @@ import {
     detectarIntencaoNatural,
     PERGUNTA_ROTACAO_RE,
     extrairContextoRotacaoPergunta,
-    executarRotacaoNasaERegistrar
+    executarRotacaoNasaERegistrar,
+    detectarCidadeConversa,
+    conversaPedeRotacao,
+    resolverSaidaRotacao
 } from '../src/services/ai.js';
 import { atualizarPerfilLocal, limparPerfilLocal } from '../src/middlewares/subscription.js';
 import { splitMessage } from '../src/services/whatsapp.js';
@@ -363,6 +366,60 @@ async function runTests() {
     const execNatural = await executarRotacaoNasaERegistrar({ ...ctxSeco, whatsappNumber: null, registrarUso: false });
     assert.ok(execNatural.texto.includes('Rio Verde'));
     assert.ok(execNatural.resultado.ranking.length >= 2);
+
+    // 13. Fluxo real de 2 turnos ("Colhi soja em rio verde, compensa eu plantar denovo?" → "Convencional")
+    const histTurno1 = [{ role: 'user', content: 'Colhi soja em rio verde, compensa eu plantar denovo?' }];
+    assert.equal(detectarCidadeConversa(histTurno1, null), 'Rio Verde');
+    assert.equal(detectarCidadeConversa([{ role: 'user', content: 'Sou de Catalão e planto milho' }], null), 'Catalão');
+    assert.equal(conversaPedeRotacao(histTurno1), true);
+
+    const promptNaoTravaVariedade = buildCropMessages(
+        'SOJA',
+        histTurno1,
+        'low_ticket',
+        'indefinido',
+        'indefinido',
+        false,
+        { city: 'Rio Verde', rotacaoNasaTexto: execNatural.texto, climaAtualTexto: 'Rio Verde: 25°C, 70% de chance de chuva.' }
+    );
+    assert.doesNotMatch(promptNaoTravaVariedade[0].content, /ANTES de dar qualquer dica de espaçamento ou adubo, VOCÊ DEVE PERGUNTAR qual tipo\/variedade/);
+    assert.match(promptNaoTravaVariedade[0].content, /- Cidade: Rio Verde/);
+    assert.match(promptNaoTravaVariedade[0].content, /DADOS REAIS JÁ PUXADOS DO SATÉLITE NASA/);
+    assert.match(promptNaoTravaVariedade[0].content, /PROIBIDO perguntar ao produtor "qual a sua previsão de chuva\?"/);
+
+    const histTurno2 = [
+        { role: 'user', content: 'Colhi soja em rio verde, compensa eu plantar denovo?' },
+        { role: 'assistant', content: 'Oi, parceiro! Qual a variedade que você costuma usar?' },
+        { role: 'user', content: 'Convencional' }
+    ];
+    assert.equal(detectarCidadeConversa(histTurno2, null), 'Rio Verde');
+    assert.equal(conversaPedeRotacao(histTurno2), true);
+    assert.equal(conversaPedeRotacao([
+        ...histTurno1,
+        { role: 'assistant', content: '...' },
+        { role: 'user', content: 'Quanto tá o tomate na CEASA?' }
+    ]), false);
+
+    // Se o LLM tentar travar perguntando variedade ou previsão de chuva, entrega os dados reais da NASA automaticamente
+    const saidaBloqueioVariedade = resolverSaidaRotacao(
+        'Oi, parceiro! Antes de dizer se vale a pena plantar soja de novo, preciso saber: qual a variedade que você costuma usar?',
+        execNatural.texto,
+        true,
+        { registro: 'coloquial_roca' },
+        'Rio Verde: 25°C'
+    );
+    assert.match(saidaBloqueioVariedade, /Rio Verde/);
+    assert.match(saidaBloqueioVariedade, /\d+%/);
+
+    const saidaPerguntouChuva = resolverSaidaRotacao(
+        'Se a soja convencional já foi colhida, qual a sua previsão de chuva pra essa semana?',
+        execNatural.texto,
+        true,
+        { registro: 'neutro_direto' },
+        'Rio Verde: 25°C'
+    );
+    assert.match(saidaPerguntouChuva, /Rio Verde/);
+    assert.match(saidaPerguntouChuva, /\d+%/);
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, linguagem natural, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }
