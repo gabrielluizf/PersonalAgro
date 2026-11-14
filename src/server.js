@@ -114,6 +114,7 @@ app.get('/api/whatsapp/qrcode.png', async (req, res) => {
         const png = await QRCode.toBuffer(url, {
             width: 720,
             margin: 2,
+            errorCorrectionLevel: 'H',
             color: { dark: '#123e22', light: '#ffffff' }
         });
         res.setHeader('Content-Type', 'image/png');
@@ -173,15 +174,34 @@ app.get('/testar', async (req, res) => {
       padding: 20px;
       text-align: center;
     }
-    .qr-box img {
+    .qr-wrap {
+      position: relative;
       width: 100%;
       max-width: 280px;
       aspect-ratio: 1;
+      margin: 0 auto 12px;
       background: #fff;
       border-radius: 14px;
       padding: 8px;
+    }
+    .qr-wrap img.qr-img {
+      width: 100%;
+      height: 100%;
       display: block;
-      margin: 0 auto 12px;
+      border-radius: 8px;
+    }
+    .qr-wrap img.qr-logo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 21%;
+      height: 21%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #fff;
+      padding: 3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      pointer-events: none;
     }
     .phone-tag {
       display: inline-block;
@@ -233,7 +253,10 @@ app.get('/testar', async (req, res) => {
 <body>
   <main class="panel">
     <section class="qr-box">
-      <img src="${qrSrc}" alt="QR Code do Zé Agro no WhatsApp" />
+      <div class="qr-wrap">
+        <img class="qr-img" src="${qrSrc}" alt="QR Code do Zé Agro no WhatsApp" />
+        <img class="qr-logo" src="/images/ze-agro-logo.png" alt="Zé Agro" />
+      </div>
       <span class="phone-tag">${numeroFmt}</span>
     </section>
     <section>
