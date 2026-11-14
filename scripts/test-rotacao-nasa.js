@@ -104,7 +104,16 @@ async function runTests() {
         assert.equal(htmlRes.status, 200);
         const html = await htmlRes.text();
         assert.match(html, /Planejador de Rotação/);
+        assert.match(html, /\/api\/rotacao\/csv/);
         assert.doesNotMatch(html, /k-anonimato|sanitizad|fallback CSV/i);
+
+        const csvRes = await fetch(`${baseUrl}/api/rotacao/csv`);
+        assert.equal(csvRes.status, 200);
+        assert.match(csvRes.headers.get('content-type') || '', /text\/csv/i);
+        assert.match(csvRes.headers.get('content-disposition') || '', /nasa_goias_baseline\.csv/);
+        const csvBody = await csvRes.text();
+        assert.match(csvBody, /^municipio_key;nome;/);
+        assert.match(csvBody, /rio_verde;Rio Verde;/);
 
         const cidadesRes = await fetch(`${baseUrl}/api/rotacao/cidades`);
         assert.equal(cidadesRes.status, 200);
@@ -139,7 +148,22 @@ async function runTests() {
         fs.writeFileSync(signalsPath, signalsSnapshot, 'utf-8');
     }
 
-    console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp e API HTTP passaram!');
+    // 8. Verifica pasta central de recursos, CSVs e JSON consolidado
+    const recursosCsvs = [
+        'recursos-e-dados-nasa/csv/nasa_power_resumo_municipios_goias.csv',
+        'recursos-e-dados-nasa/csv/nasa_power_serie_diaria_14d_goias.csv',
+        'recursos-e-dados-nasa/csv/previsao_14d_open_meteo_goias.csv',
+        'recursos-e-dados-nasa/csv/solos_cerrado_goias.csv',
+        'recursos-e-dados-nasa/csv/culturas_embrapa_cerrado.csv',
+        'recursos-e-dados-nasa/json/catalogo_agronomico_cerrado.json'
+    ];
+    for (const rel of recursosCsvs) {
+        const full = path.join(ROOT, rel);
+        assert.ok(fs.existsSync(full), `Recurso ausente: ${rel}`);
+        assert.ok(fs.statSync(full).size > 200, `Recurso vazio ou pequeno demais: ${rel}`);
+    }
+
+    console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, CSVs e API HTTP passaram!');
 }
 
 runTests().catch((err) => {

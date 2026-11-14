@@ -53,6 +53,18 @@ app.get('/api/rotacao/cidades', (req, res) => {
     }
 });
 
+app.get('/api/rotacao/csv', (req, res) => {
+    const csvPath = path.resolve(__dirname, 'data', 'nasa_goias_baseline.csv');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="nasa_goias_baseline.csv"');
+    res.sendFile(csvPath, (err) => {
+        if (err && !res.headersSent) {
+            console.error('Erro ao enviar CSV:', err);
+            res.status(404).json({ ok: false, erro: 'Arquivo CSV não encontrado.' });
+        }
+    });
+});
+
 app.post('/api/rotacao/simular', async (req, res) => {
     try {
         const payload = req.body || {};
