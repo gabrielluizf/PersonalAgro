@@ -46,10 +46,10 @@ export function provedoresConfig() {
             key: process.env.GEMINI_API_KEY || '',
             keyEnv: 'GEMINI_API_KEY',
             models: {
-                router: 'gemini-2.0-flash-lite',
-                main: 'gemini-2.0-flash',
-                format: 'gemini-2.0-flash-lite',
-                leve: 'gemini-2.0-flash-lite'
+                router: 'gemini-2.5-flash',
+                main: 'gemini-2.5-flash',
+                format: 'gemini-2.5-flash',
+                leve: 'gemini-2.5-flash'
             }
         },
         {
@@ -96,6 +96,9 @@ export function classificarErro(status, message = '') {
         return { acao: 'proximo', esperaMs: 60 * 60 * 1000, motivo: 'cota/pagamento — ver aba billing do provedor' };
     }
     if (status === 400) {
+        if (/tool_use_failed|failed to call a function/i.test(m)) {
+            return { acao: 'proximo', esperaMs: 0, motivo: 'tool_use_failed (sem cooldown)' };
+        }
         return { acao: 'proximo', esperaMs: 5 * 60 * 1000, motivo: 'requisição rejeitada (formato?)' };
     }
     return { acao: 'proximo', esperaMs: 45 * 1000, motivo: status ? `HTTP ${status}` : 'rede/timeout' };

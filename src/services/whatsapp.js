@@ -45,11 +45,24 @@ function sleep(ms) {
     return new Promise(r => setTimeout(r, ms));
 }
 
-// Divide textos longos em até 2 partes num fim de frase, como uma pessoa faria
-function splitMessage(text, maxLen = 400) {
-    if (!text || text.length <= maxLen) return [text];
-    const cut = text.lastIndexOf('. ', maxLen);
-    const idx = cut > 150 ? cut + 1 : maxLen;
+// Divide textos longos respeitando parágrafos, linhas, frases ou espaços; nunca quebra menus/planos no meio
+export function splitMessage(text, maxLen = 900) {
+    if (!text || text.length <= maxLen || text.includes('\n• ') || /z[ée]\s+agro/i.test(text) || text.includes('*PLANO DE ROTAÇÃO')) {
+        return [text];
+    }
+    const para = text.lastIndexOf('\n\n', maxLen);
+    const line = text.lastIndexOf('\n', maxLen);
+    const dot = text.lastIndexOf('. ', maxLen);
+    const space = text.lastIndexOf(' ', maxLen);
+    const idx = para > 150
+        ? para
+        : line > 150
+            ? line
+            : dot > 150
+                ? dot + 1
+                : space > 150
+                    ? space
+                    : maxLen;
     return [text.slice(0, idx).trim(), text.slice(idx).trim()].filter(Boolean);
 }
 

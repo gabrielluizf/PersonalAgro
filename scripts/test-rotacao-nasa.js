@@ -5,6 +5,8 @@ import { fileURLToPath } from 'url';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
 import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, sanitizarSaidaGuardrail, limparTextoParaFala, buildCropMessages, interpretarMensagemRotacao } from '../src/services/ai.js';
 import { atualizarPerfilLocal, limparPerfilLocal } from '../src/middlewares/subscription.js';
+import { splitMessage } from '../src/services/whatsapp.js';
+import { classificarErro, provedoresConfig } from '../src/services/provedores.js';
 import { obterPulsoRegional } from '../src/services/communitySignals.js';
 import { app } from '../src/server.js';
 
@@ -293,6 +295,23 @@ async function runTests() {
     } finally {
         assert.equal(limparPerfilLocal(numTesteOffline), 1);
     }
+
+    // 11. Split de mensagens WhatsApp + configuração/classificação de erro de provedores
+    const msgBoasVindasSimulada = `Opa, firmeza! 🌾 Eu sou o *Zé Agro*...\n` + 'x'.repeat(390) + ` ou mande ROTACAO\n💰 Preço CEASA\n` + 'y'.repeat(120);
+    const partesBoas = splitMessage(msgBoasVindasSimulada);
+    assert.equal(partesBoas.length, 1, 'Boas-vindas do Zé Agro nunca devem ser cortadas no meio');
+
+    const textoLongoSemPonto = ('palavra '.repeat(120)).trim() + '\nSegunda linha completa aqui.';
+    const partesLongas = splitMessage(textoLongoSemPonto);
+    assert.equal(partesLongas.length, 2);
+    assert.ok(!partesLongas[0].endsWith('palavr'), 'Não pode cortar palavra ao meio');
+
+    const clsTool = classificarErro(400, 'Tool choice is none, but model called a tool (tool_use_failed)');
+    assert.equal(clsTool.esperaMs, 0);
+
+    const geminiCfg = provedoresConfig().find((p) => p.id === 'gemini');
+    assert.equal(geminiCfg.models.main, 'gemini-2.5-flash');
+    assert.equal(geminiCfg.models.format, 'gemini-2.5-flash');
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }

@@ -344,6 +344,23 @@ const CULTURAS_ROTACAO_PATTERNS = [
     { key: 'milheto', re: /\bmilheto\b/i }
 ];
 
+const PERGUNTA_ROTACAO_RE = /\b(rotac\w*|sucess\w*|plantar\s+de\s*novo|plantar\s+denovo|repetir|mesma\s+cultura|compensa\s+(eu\s+)?plantar|o\s+que\s+(eu\s+)?planto\s+agora|o\s+que\s+plantar\s+depois|terra\s+cansada|escoa\w*|liquidez)\b/i;
+
+function extrairContextoRotacaoPergunta(texto = '', memoryCity = null, registeredCrop = 'indefinido') {
+    const norm = normSemAcento(texto);
+    const cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm))?.nome || memoryCity || 'Rio Verde';
+    const culturaAnterior = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(norm))?.key
+        || (registeredCrop && registeredCrop !== 'indefinido' ? registeredCrop : 'soja');
+
+    let prioridade = 'agua';
+    if (/\b(escoa|vend|fret|mercad|comerc)\w*/.test(norm)) prioridade = 'escoamento';
+    else if (/\b(rend|lucr|dinheir|caix)\w*/.test(norm)) prioridade = 'renda';
+    else if (/\b(solo|terr|palh|adub)\w*/.test(norm)) prioridade = 'solo';
+    else if (/\b(prag|doen|nemat|cigar)\w*/.test(norm)) prioridade = 'pragas';
+
+    return { cidade, culturaAnterior, prioridade };
+}
+
 /**
  * Interpreta mensagens de rotação compartilhadas do painel web (/rotacao) ou o comando rápido ROTACAO.
  */
@@ -385,23 +402,9 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
     const cmdMatch = texto.match(/^ROTA[ÇC][ÃA]O(?:\s+(.+))?$/i);
     if (cmdMatch) {
         const resto = (cmdMatch[1] || '').trim();
-        const restoNorm = normSemAcento(resto);
-
-        let cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(restoNorm))?.nome || memoryCity || 'Rio Verde';
-        let culturaAnterior = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(restoNorm))?.key
-            || (registeredCrop && registeredCrop !== 'indefinido' ? registeredCrop : 'soja');
-
-        let prioridade = 'agua';
-        if (/\b(escoa|vend|fret|mercad|comerc)\w*/.test(restoNorm)) prioridade = 'escoamento';
-        else if (/\b(rend|lucr|dinheir|caix)\w*/.test(restoNorm)) prioridade = 'renda';
-        else if (/\b(solo|terr|palh|adub)\w*/.test(restoNorm)) prioridade = 'solo';
-        else if (/\b(prag|doen|nemat|cigar)\w*/.test(restoNorm)) prioridade = 'pragas';
-
         return {
             tipo: 'comando_rotacao',
-            cidade,
-            culturaAnterior,
-            prioridade
+            ...extrairContextoRotacaoPergunta(resto, memoryCity, registeredCrop)
         };
     }
 
@@ -946,7 +949,31 @@ function safeParseArgs(argsStr) {
 // ---------------------------------------------------------------------------
 // GERADOR PRINCIPAL DE RESPOSTA
 // ---------------------------------------------------------------------------
+async function executarRotacaoNasaERegistrar({ cidade, culturaAnterior, tipoSolo = '', prioridade = 'agua', whatsappNumber, registrarUso = true }) {
+    const resultado = await avaliarRotacaoNasa({
+        cidade,
+        cultura_anterior: culturaAnterior,
+        tipo_solo: tipoSolo,
+        prioridade
+    });
+    if (registrarUso) {
+        try { registrarUsoRecurso(undefined, whatsappNumber, 'rotacao'); } catch {}
+    }
+    try {
+        registrarSinalAnonimo({
+            municipioKey: resultado.contexto?.municipio_key,
+            culturaAnterior: resultado.contexto?.cultura_anterior,
+            prioridade: resultado.contexto?.prioridade,
+            planoEscolhido: resultado.ranking?.[0]?.titulo
+        });
+    } catch {}
+    return { resultado, texto: formatarRotacaoWhatsApp(resultado) };
+}
+
 export async function generateAgroResponse(messageHistory, userPlan, userCrop, userVariety, whatsappNumber, _isRetry = false, degraded = false, memory = {}) {
+    let estiloUsuario = { registro: 'neutro_direto', isAudio: Boolean(memory?.isAudio) };
+    let ultimoResumoRotacao = '';
+
     try {
         // Obter a última mensagem do usuário para o orquestrador
         const lastUserMessage = messageHistory.slice().reverse().find(m => m.role === 'user')?.content || "";
@@ -981,7 +1008,25 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             return message?.content || "Desculpe, não consegui formular uma resposta agora.";
         }
 
-        const estiloUsuario = detectarEstiloUsuario(lastUserMessage, { isAudio: memory?.isAudio });
+        estiloUsuario = detectarEstiloUsuario(lastUserMessage, { isAudio: memory?.isAudio });
+
+        const lastNorm = normSemAcento(lastUserMessage);
+        const ehPerguntaRotacao = PERGUNTA_ROTACAO_RE.test(lastNorm);
+        let rotPre = null;
+        if (ehPerguntaRotacao) {
+            const ctxRot = extrairContextoRotacaoPergunta(lastUserMessage, memory?.city, userCrop);
+            const cidadeExplicita = CIDADES_GOIAS_PATTERNS.some((c) => c.re.test(lastNorm));
+            if (cidadeExplicita) {
+                try { await salvarCidade(whatsappNumber, ctxRot.cidade); } catch {}
+            }
+            rotPre = await executarRotacaoNasaERegistrar({
+                cidade: ctxRot.cidade,
+                culturaAnterior: ctxRot.culturaAnterior,
+                prioridade: ctxRot.prioridade,
+                whatsappNumber
+            });
+            ultimoResumoRotacao = rotPre.texto;
+        }
 
         const messages = buildCropMessages(route, messageHistory, userPlan, userCrop, userVariety, false, memory);
 
@@ -991,13 +1036,15 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             tools: TOOLS,
             tool_choice: 'auto',
             temperature: 0.7,
-            max_tokens: 800 // folga pro raciocínio + resposta curta (persona limita a 4-5 linhas)
+            max_tokens: 1200,
+            reasoning: 'low'
         });
 
         if (responseMessage?.tool_calls) {
             messages.push(responseMessage);
 
             let linksInjetados = '';
+            let rodouRotacaoNasa = false;
 
             for (const toolCall of responseMessage.tool_calls) {
                 const args = safeParseArgs(toolCall.function.arguments);
@@ -1158,24 +1205,22 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     });
                 } else if (toolCall.function.name === 'planejar_rotacao_nasa') {
                     const cidade = args?.cidade || memory?.city || 'Rio Verde';
-                    const r = await avaliarRotacaoNasa({
-                        cidade,
-                        cultura_anterior: args?.cultura_anterior || userCrop || 'soja',
-                        tipo_solo: args?.tipo_solo || '',
-                        prioridade: args?.prioridade || 'agua'
-                    });
-                    try {
-                        registrarSinalAnonimo({
-                            municipioKey: r.contexto?.municipio_key,
-                            culturaAnterior: r.contexto?.cultura_anterior,
-                            prioridade: r.contexto?.prioridade,
-                            planoEscolhido: r.ranking?.[0]?.titulo
+                    const rotObj = (rotPre && !args?.tipo_solo && !args?.prioridade && !args?.cidade)
+                        ? rotPre
+                        : await executarRotacaoNasaERegistrar({
+                            cidade,
+                            culturaAnterior: args?.cultura_anterior || userCrop || 'soja',
+                            tipoSolo: args?.tipo_solo || '',
+                            prioridade: args?.prioridade || 'agua',
+                            whatsappNumber,
+                            registrarUso: false
                         });
-                    } catch {}
+                    rodouRotacaoNasa = true;
+                    ultimoResumoRotacao = rotObj.texto;
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: JSON.stringify({ resultado: r, texto: formatarRotacaoWhatsApp(r) })
+                        content: JSON.stringify(rotObj)
                     });
                 } else {
                     // Tool desconhecida: devolve vazio pra não travar a conversa final
@@ -1187,25 +1232,54 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                 }
             }
 
+            if (!rodouRotacaoNasa && rotPre) {
+                rodouRotacaoNasa = true;
+                ultimoResumoRotacao = rotPre.texto;
+
+                const lastToolMsg = messages[messages.length - 1];
+                if (lastToolMsg?.role === 'tool') {
+                    try {
+                        const prev = JSON.parse(lastToolMsg.content || '{}');
+                        lastToolMsg.content = JSON.stringify({
+                            ...prev,
+                            rotacao_nasa: rotPre
+                        });
+                    } catch {
+                        lastToolMsg.content = `${lastToolMsg.content}\n\n[PLANO NASA]\n${ultimoResumoRotacao}`;
+                    }
+                }
+            }
+
             // Segunda chamada no modelo barato (formatação): o raciocínio pesado
             // já foi feito — e o 20b tem cota própria separada, dobrando a folga.
-            const { message: finalMessage } = await chatCompletions({
-                purpose: 'format',
-                messages,
-                temperature: 0.7,
-                max_tokens: 500,
-                reasoning: 'low' // só formatação do que as tools já trouxeram
-            });
+            let finalContent = '';
+            try {
+                const { message: finalMessage } = await chatCompletions({
+                    purpose: 'format',
+                    messages,
+                    temperature: 0.7,
+                    max_tokens: 800,
+                    reasoning: 'low' // só formatação do que as tools já trouxeram
+                });
+                finalContent = finalMessage?.content?.trim() || '';
+            } catch (formatErr) {
+                console.error('⚠️ Falha na etapa de formatação:', formatErr?.message || formatErr);
+                if (ultimoResumoRotacao) {
+                    finalContent = ultimoResumoRotacao;
+                } else {
+                    throw formatErr;
+                }
+            }
 
             const llmResponse = sanitizarSaidaGuardrail(
-                finalMessage?.content || "Desculpe, não consegui formular uma resposta agora.",
+                finalContent || ultimoResumoRotacao || "Desculpe, não consegui formular uma resposta agora.",
                 estiloUsuario
             );
             return llmResponse + linksInjetados;
         }
 
         return sanitizarSaidaGuardrail(
-            responseMessage?.content || "Desculpe, não consegui formular uma resposta agora.",
+            responseMessage?.content?.trim() || ultimoResumoRotacao || "Desculpe, não consegui formular uma resposta agora.",
             estiloUsuario
         );
     } catch (error) {
@@ -1217,6 +1291,9 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             console.log('Erro transitório — tentando novamente em 2s...');
             await new Promise(r => setTimeout(r, 2000));
             return generateAgroResponse(messageHistory, userPlan, userCrop, userVariety, whatsappNumber, true, degraded, memory);
+        }
+        if (ultimoResumoRotacao) {
+            return sanitizarSaidaGuardrail(ultimoResumoRotacao, estiloUsuario);
         }
         return "Eita, minha cabeça deu um nó aqui agora com a internet! Pode repetir, por favor?";
     }
