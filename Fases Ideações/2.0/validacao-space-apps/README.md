@@ -10,6 +10,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 4. [03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo](03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md) — fala cronometrada para os jurados e plano de demo (`/rotacao` + WhatsApp).
 5. [04 — Divisão de Tasks para os 3 Programadores](04-DIVISAO-DE-TASKS-3-DEVS.md) — partilha por arquivos isolados (zero conflito de Git), checklists individuais e cronograma em 4 sprints.
 6. [05 — Proposta do Pitch & Consolidação das Ideias](05-PROPOSTA-DO-PITCH-E-CONSOLIDACAO-DE-IDEIAS.md) — visão executiva de todos os pilares implementados (NASA, Rotação, Escoamento, Adaptação de Fala e Guardrails), estrutura dos 6 slides e Q&A dos jurados.
+7. [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md) — abertura com storytelling (*preço do tomate + Seu José no Cerrado goiano*), Canvas estruturado (dor, problema, solução democratizada, como funciona e receita B2B/B2G) e falas de 3 minutos.
 
 ## Atalhos Relacionados no Repositório
 

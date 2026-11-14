@@ -6,14 +6,16 @@ Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact
 
 ## 1. Estrutura Cronometrada do Pitch (3 Minutos)
 
-### 0:00 – 0:35 · Gancho & Problema Real
-> *"No Brasil, 80% das propriedades rurais não recebem orientação técnica contínua. Quando o calor aperta e a chuva atrasa no Cerrado, milhões de pequenos e médios produtores acabam repetindo a mesma cultura no escuro — esgotando a umidade da raiz, compactando o solo e multiplicando pragas."*
+### 0:00 – 0:35 · Gancho & Problema Real (Storytelling — Tomate & Seu José)
+> *"Você já reparou por que o preço do tomate, do feijão ou da mandioca dispara de repente no supermercado e na feira? Esse custo na sua mesa começa lá na roça do Seu José, pequeno produtor da agricultura familiar no Cerrado goiano. Como 80% das propriedades no Brasil, ele não tem agrônomo fixo nem estação de clima — olha para a terra seca depois da colheita e decide no escuro se planta a mesma coisa de novo ou troca de cultura, sem acesso fácil a dados de água no solo, clima e mercado da região."*
 
-### 0:35 – 1:25 · A Solução + Dados da NASA
-> *"Nós evoluímos o **PersonalAgro (Zé Agro)** para resolver exatamente o desafio de rotação de culturas resiliente ao clima. Nosso motor cruza diariamente:*
+### 0:35 – 1:25 · A Solução (Democratização da Informação) + Dados da NASA
+> *"O **PersonalAgro (Zé Agro)** resolve isso **democratizando o acesso à informação no campo**: transformamos observações de satélite da NASA, ciência da Embrapa e mercado regional em uma resposta simples por **áudio ou texto no WhatsApp**, exatamente na língua que o produtor entende. Nosso motor cruza diariamente:*
 > *1. **Observações da Terra da NASA**: umidade na zona de raiz (`GWETROOT`), precipitação e dias de calor extremo via **NASA POWER**, além de camadas **MODIS NDVI** e **SMAP** via **NASA GIBS**;*
 > *2. **Previsão de 14 dias com evapotranspiração FAO**;*
-> *3. **Perfil do solo local, características agronômicas da Embrapa e a prioridade do próprio produtor** — acessado tanto em 4 cliques na web quanto por áudio e texto direto no WhatsApp."*
+> *3. **Perfil do solo local, características agronômicas da Embrapa e a prioridade do próprio produtor** — acessado tanto em 4 cliques na web (`/rotacao`) quanto por áudio e texto direto no WhatsApp, sempre com opção separada de visão técnica para agrônomos."*
+
+> *Ver roteiro expandido com o Canvas completo, variações do storytelling e modelo de negócio em [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md).*
 
 ### 1:25 – 2:10 · Demonstração Rápida (1 Fluxo Completo)
 > *(Mostrar a tela `/rotacao` ou o WhatsApp do Zé Agro em ação):*
