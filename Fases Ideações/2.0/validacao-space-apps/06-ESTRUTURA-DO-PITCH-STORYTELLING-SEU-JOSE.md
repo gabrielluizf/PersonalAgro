@@ -11,9 +11,9 @@ Escolha **uma das 3 aberturas abaixo** conforme o ritmo da apresentação. A **O
 ### Opção 1 — Do Preço do Tomate na Feira ao Sítio do Seu José *(Recomendada)*
 > *"Você já reparou por que, de uma hora para outra, o preço do tomate, do feijão ou da mandioca dispara no supermercado e na feira? Esse preço alto na sua mesa começa lá atrás, na roça — e tem nome e endereço.*
 >
-> *Esse é o **Seu José**, pequeno produtor da agricultura familiar aqui do Cerrado goiano. Ele acabou de colher no sítio dele, olha para a terra seca pelo calor e tem que decidir sozinho, no escuro: **'Eu planto a mesma coisa de novo ou troco de cultura para salvar minha terra?'***
+> *Esse é o **Seu José**, pequeno produtor da agricultura familiar aqui do Cerrado goiano. Ele acabou de colher no sítio dele, olha para a terra seca pelo calor e tem que decidir sozinho se planta a mesma coisa de novo ou troca de cultura para salvar o solo.*
 >
-> *O problema é que 80% das propriedades rurais no Brasil não têm agrônomo fixo — e em Goiás, mais de 60% dos produtores são da agricultura familiar. O Seu José não tem estação meteorológica nem laboratório de solo, mas tem uma coisa no bolso: o **WhatsApp**. E é exatamente ali que a gente democratiza os dados da NASA para ele."*
+> *O Seu José não é exceção: segundo o IBGE, **83,6% dos agricultores familiares no Centro-Oeste** não recebem assistência técnica regular — no Brasil, cerca de **80%** das propriedades ficam sem apoio. Sem dinheiro para pagar agrônomo nem estação climática no sítio, e travado por gráficos difíceis nos painéis oficiais, quem produz a nossa comida está **plantando no escuro**. Só que o Seu José tem o **WhatsApp** no bolso — e é ali que nós colocamos os satélites da **NASA**, o clima e o mercado da região traduzidos na língua dele."*
 
 ### Opção 2 — Direto na Dor do Seu José no Cerrado Goiano
 > *"Seu José mora na zona rural aqui de Goiás, toca um sítio pequeno de agricultura familiar e depende da chuva e da água que o solo segurou para sustentar a família. Quando bate um veranico fora de hora depois da colheita, ele não tem estação climática nem agrônomo do lado para dizer se a terra ainda tem umidade na raiz ou se plantar de novo vai ser jogar semente e dinheiro fora.*
@@ -36,10 +36,18 @@ Escolha **uma das 3 aberturas abaixo** conforme o ritmo da apresentação. A **O
 3. **De cooperativas, prefeituras/Emater e agentes de crédito (dor institucional):** Um técnico de campo não consegue acompanhar centenas de propriedades toda semana, e bancos/cooperativas sofrem com baixa produtividade e risco de inadimplência no crédito rural (Pronaf).
 
 ### ❓ Qual é o problema
-> *"Como um produtor comum vai saber se compensa plantar de novo ou trocar de cultura, se ele não tem acesso fácil a dados de água no solo, clima e mercado da região dele?"*
+> **"O pequeno produtor rural 'planta no escuro', perdendo dinheiro e safra ao tomar decisões na intuição — porque não tem acesso fácil e legível a dados de água no solo, clima e mercado da região."**
+
+**O que essa dor esconde *(os 3 travamentos no campo)*:**
+1. **Falta de capital para consultoria:** No Centro-Oeste, **83,6%** dos agricultores familiares não recebem assistência técnica regular (IBGE); no Brasil, cerca de **80%** dos estabelecimentos ficam sem apoio contínuo.
+2. **Falta de infraestrutura e alto custo no sítio:** Sem estação meteorológica nem sensores próprios — na pesquisa **Embrapa / Sebrae / INPE**, **67%** apontam o alto custo de equipamentos/softwares como barreira e **61%** enfrentam conectividade precária.
+3. **Barreira técnica e de linguagem *(não "analfabetismo digital")*:** Mapas e boletins oficiais (como painéis do INMET) vêm em gráficos complexos e jargão agronômico — enquanto **57,5%** dos produtores já usam WhatsApp e redes sociais na rotina do campo.
+
+*Pergunta-chave do projeto:*
+> *"Como um produtor comum vai saber se compensa plantar de novo ou trocar de cultura, se os dados de água no solo, clima e mercado estão trancados em ferramentas caras ou complicadas?"*
 
 ### 💡 Solução / Proposta de Valor
-> **"Democratização do acesso à informação no campo: transformamos dados de satélite da NASA, saúde do solo (Embrapa) e mercado regional em uma resposta simples por áudio ou texto no WhatsApp — exatamente do jeito que o produtor entende."**
+> **"Democratização do acesso à informação no campo: pegamos dados de satélites da NASA, ciência do solo (Embrapa) e mercado regional e colocamos no bolso do produtor por áudio ou texto simples no WhatsApp — exatamente do jeito que ele entende, apoiando a decisão onde a assistência técnica ainda não chega."**
 
 Em vez de entregar gráficos complexos ou exigir que o produtor saiba termos técnicos, o **PersonalAgro ("Zé Agro")** responde à pergunta real dele na hora:
 * Compensa repetir ou trocar de planta agora?
@@ -87,17 +95,26 @@ Para o **pequeno produtor rural o uso no WhatsApp é 100% gratuito** — zero at
 
 | Bloco | Tempo | Texto-Guia para o Apresentador |
 | :--- | :--- | :--- |
-| **1. Storytelling (Tomate + Seu José)** | `0:00 – 0:30` | *"Você já reparou por que o tomate ou o feijão sobem de preço do nada no mercado? Esse custo começa na roça do Seu José, pequeno produtor da agricultura familiar no Cerrado goiano. Como 80% das propriedades no Brasil, ele não tem agrônomo fixo nem estação de clima — olha pra terra seca depois da colheita e decide no escuro se planta de novo ou troca de cultura."* |
-| **2. Problema & Proposta de Valor** | `0:30 – 1:00` | *"Como um produtor comum vai decidir isso sem acesso fácil a dados de água no solo, clima e mercado da região? Nossa solução é **democratizar o acesso à informação**: colocamos dados de satélite da NASA, ciência da Embrapa e mercado regional numa resposta simples por **áudio ou texto no WhatsApp** — do jeito que o produtor entende."* |
-| **3. Demo por Prints (Texto + Áudio)** | `1:00 – 1:55` | *"Na prática funciona assim nos prints:"* (apontar 1 → 2 → 3 no slide). *"1) Ele pergunta normal: 'Colhi soja em Rio Verde, compensa plantar de novo?'. 2) O Zé Agro cruza os satélites da **NASA**, previsão de chuva e **Embrapa**, responde direto na língua dele o que plantar, onde vender e pergunta se quer saber custo ou janela. 3) E se preferir, ele manda **áudio falando normal** — e a IA escuta e **responde em áudio também**."* |
+| **1. Storytelling (Tomate + Seu José + "No Escuro")** | `0:00 – 0:35` | *"Você já reparou por que o tomate ou o feijão sobem de preço do nada no mercado? Esse custo começa na roça do **Seu José**, pequeno produtor da agricultura familiar no Cerrado goiano. Ele não é exceção: segundo o IBGE, **83,6% dos agricultores familiares no Centro-Oeste** não têm assistência técnica regular. Sem agrônomo, sem estação de clima e travado por gráficos difíceis, quem produz nossa comida está **plantando no escuro**."* |
+| **2. Proposta de Valor (NASA + Solo + Mercado no Bolso)** | `0:35 – 1:05` | *"Como ele vai decidir se planta de novo ou troca de cultura sem enxergar água no solo, chuva e mercado? Nossa solução é **democratizar o acesso à informação**: colocamos dados de satélites da **NASA**, ciência da **Embrapa** e compradores da região no bolso do Seu José — traduzidos em uma resposta simples por **áudio ou texto no WhatsApp**, apoiando a decisão onde o técnico não chega."* |
+| **3. Demo por Prints (Texto + Áudio)** | `1:05 – 1:55` | *"Na prática funciona assim nos prints:"* (apontar 1 → 2 → 3 no slide). *"1) Ele pergunta normal: 'Colhi soja em Rio Verde, compensa plantar de novo?'. 2) O Zé Agro cruza os satélites da **NASA**, previsão de 14 dias e **Embrapa**, responde na língua dele o que plantar, onde vender e pergunta se quer saber custo ou janela. 3) E se preferir, ele manda **áudio falando normal** — e a IA escuta e **responde em áudio também**."* |
 | **4. Validação & Modelo B2B** | `1:55 – 2:40` | *"Na versão anterior do PersonalAgro, cerca de **20 pessoas em Goiás** já testaram e validaram que isso resolve uma dor real: acesso fácil a **informação confiável e gratuita** no WhatsApp. Com esse aprendizado, evoluímos aqui no evento conectando satélites da **NASA**, rotação, custo por área e escoamento em linguagem simples. E como monetizamos sem cobrar do pequeno produtor? Via **B2B contextual**: empresas e revendas anunciam insumos e só aparecem recomendadas quando o produtor pergunta ou cota aquele produto no contexto certo — sem nunca comprar a decisão técnica."* |
-| **5. Fechamento** | `2:40 – 3:00` | *"Dados da NASA só mudam o campo quando viram decisão simples no bolso e na fala de quem planta. O PersonalAgro leva satélite, solo e mercado para a palma da mão do Seu José."* |
+| **5. Fechamento + QR Code** | `2:40 – 3:00` | *"Dados da NASA só mudam o campo quando viram decisão simples no bolso e na fala de quem planta. O PersonalAgro leva satélite, solo e mercado para a mão do Seu José — e o QR Code está na tela para vocês testarem agora."* |
 
 ---
 
-## 6. Dados Reais de Apoio para Blindar Q&A da Banca
+## 6. Dados Reais Verificados para Blindar Q&A (e Cuidados na Fala)
 
-* **Agricultura Familiar em Goiás (IBGE / Censos Agropecuários):** Cerca de **62% a 65% dos estabelecimentos agropecuários** do estado pertencem à agricultura familiar, ocupando menos de 15% da área agrícola — alta concentração humana em pequenas terras onde cada perda climática pesa dobrado.
-* **Deserto de Assistência Técnica (IPEA / Censo Agro / Embrapa):** Cerca de **80% dos estabelecimentos rurais brasileiros** não recebem orientação técnica contínua; segundo a Embrapa, de ~5 milhões de produtores no país, apenas ~1 milhão conseguem contratar consultoria particular.
-* **Clima e Solo no Cerrado Goiano (G1 Goiás / Globo Rural / Embrapa Cerrados):** Veranicos no início ou meio da safra causam replantio e quebra em lavouras sem palhada; nematoides e compactação agravam a perda quando não há rotação com plantas como braquiária ou crotalária.
-* **Abastecimento Local (CEASA-GO e PNAE/PAA):** Cerca de **60% das hortaliças do Brasil passam pelas CEASAs** (`08-RESEARCH_PAINS.md`), e a legislação do **PNAE** exige no mínimo **30%** dos recursos federais da alimentação escolar destinados à compra direta da agricultura familiar — dando base real ao módulo de escoamento regional do projeto.
+* **Assistência Técnica (IBGE — Censo Agropecuário 2017):**
+  * **Brasil (geral):** apenas **19,9%** dos estabelecimentos receberam orientação técnica (~**80%** sem assistência).
+  * **Agricultura familiar:** média nacional de **18,2%** com apoio; no **Centro-Oeste, apenas 16,4%** (**83,6% sem assistência técnica regular**). Em **Goiás**, estudos IBGE/IMB apontam cerca de **15,7%** na agricultura familiar.
+  * **Peso da agricultura familiar em Goiás (IBGE 2017):** **62,9%** dos **152.174** estabelecimentos goianos são de agricultura familiar, ocupando apenas **13,8%** da área total — alta densidade de famílias em terras pequenas onde cada erro climático pesa dobrado.
+* **Uso Digital, Barreiras e WhatsApp (Embrapa / Sebrae / INPE — *Agricultura Digital no Brasil*, 753 respondentes / 504 produtores):**
+  * **84,1%** dos produtores já utilizam ao menos uma ferramenta digital e **70,4%** usam internet para buscar informações — **57,5%** já utilizam WhatsApp e redes sociais no negócio rural (valida o canal do PersonalAgro).
+  * **~33% (~1/3)** usam ferramentas digitais de mapeamento/risco climático, mas **67%** apontam o **alto custo** (equipamentos, sensores e softwares) como trava, **61%** citam conectividade precária no campo e **95%** declaram precisar de mais informação e capacitação.
+* **Abastecimento Local (CEASA-GO e PNAE/PAA):** Cerca de **60% das hortaliças do Brasil passam pelas CEASAs** (`docs/08-RESEARCH_PAINS.md`), e a legislação do **PNAE** destina no mínimo **30%** dos recursos federais da alimentação escolar à compra direta da agricultura familiar — dando base real ao módulo de escoamento regional do projeto.
+* **Cuidados combinados na fala da equipe (para não abrir brecha com a banca):**
+  1. Usar sempre **"83,6% dos agricultores familiares no Centro-Oeste (IBGE)"** — não misturar como se fosse "pequenos e médios" em geral.
+  2. **Não usar números sem fonte fechada** (como *"menos de 15% / menos de 5% em sensores IoT"*) sem o link do estudo em mãos; prefira os dados confirmados da Embrapa/Sebrae/INPE (`67%` travados pelo custo e `61%` pela conectividade).
+  3. **Evitar o termo *"analfabetismo digital"*** (substituir por **barreira técnica e de linguagem** — já que `57,5%` usam WhatsApp).
+  4. **Não prometer *"inteligência de um agrônomo dizendo exatamente o que plantar"***: reforçar que o Zé Agro **apoia a decisão e complementa a assistência técnica**, gerando inclusive resumo profissional para levar ao agrônomo/Emater.

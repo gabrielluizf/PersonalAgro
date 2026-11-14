@@ -6,11 +6,11 @@ Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact
 
 ## 1. Estrutura Cronometrada do Pitch (3 Minutos)
 
-### 0:00 – 0:35 · Gancho & Problema Real (Storytelling — Tomate & Seu José)
-> *"Você já reparou por que o preço do tomate, do feijão ou da mandioca dispara de repente no supermercado e na feira? Esse custo na sua mesa começa lá na roça do Seu José, pequeno produtor da agricultura familiar no Cerrado goiano. Como 80% das propriedades no Brasil, ele não tem agrônomo fixo nem estação de clima — olha para a terra seca depois da colheita e decide no escuro se planta a mesma coisa de novo ou troca de cultura, sem acesso fácil a dados de água no solo, clima e mercado da região."*
+### 0:00 – 0:35 · Gancho & Problema Real (Storytelling — Tomate, Seu José & "Plantar no Escuro")
+> *"Você já reparou por que o preço do tomate, do feijão ou da mandioca dispara de repente no supermercado e na feira? Esse custo na sua mesa começa lá na roça do **Seu José**, pequeno produtor da agricultura familiar no Cerrado goiano. Ele não é exceção: segundo o IBGE, **83,6% dos agricultores familiares no Centro-Oeste** não têm assistência técnica regular — no Brasil, cerca de **80%** ficam sem apoio. Sem capital para contratar agrônomo, sem estação climática na terra e travado por painéis técnicos difíceis de ler, quem produz nossa comida está **plantando no escuro**."*
 
-### 0:35 – 1:25 · A Solução (Democratização da Informação) + Dados da NASA
-> *"O **PersonalAgro (Zé Agro)** resolve isso **democratizando o acesso à informação no campo**: transformamos observações de satélite da NASA, ciência da Embrapa e mercado regional em uma resposta simples por **áudio ou texto no WhatsApp**, exatamente na língua que o produtor entende. Nosso motor cruza diariamente:*
+### 0:35 – 1:25 · A Solução (Satélites da NASA no Bolso + Mercado Regional)
+> *"O **PersonalAgro (Zé Agro)** resolve isso **democratizando o acesso à informação no campo**: pegamos dados de satélites da **NASA**, ciência do solo da **Embrapa** e mercado da região e colocamos no bolso do produtor por **áudio ou texto no WhatsApp** — exatamente na língua que ele entende, apoiando a decisão onde o técnico não chega. Nosso motor cruza diariamente:*
 > *1. **Observações da Terra da NASA**: umidade na zona de raiz (`GWETROOT`), precipitação e dias de calor extremo via **NASA POWER**, além de camadas **MODIS NDVI** e **SMAP** via **NASA GIBS**;*
 > *2. **Previsão de 14 dias com evapotranspiração FAO**;*
 > *3. **Perfil do solo local, características agronômicas da Embrapa e a prioridade do próprio produtor** — acessado tanto em 4 cliques na web (`/rotacao`) quanto por áudio e texto direto no WhatsApp, sempre com opção separada de visão técnica para agrônomos."*
