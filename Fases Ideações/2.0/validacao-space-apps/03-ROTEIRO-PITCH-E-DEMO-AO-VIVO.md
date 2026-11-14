@@ -38,6 +38,6 @@ Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact
    - Abrir `http://localhost:3000/rotacao` no navegador (modo responsivo ou tela cheia).
    - Clicar em **Rio Verde** → **Soja** → **Terra Arenosa** → **💧 Economizar Água**.
    - Mostrar o alerta de risco de repetir Soja vs. **#1 Recomendado** + alternar a camada do mapa para **NASA Vegetação (MODIS NDVI)** ou **NASA Umidade do Solo (SMAP)**.
-   - Clicar em **📲 Enviar Plano #1 no WhatsApp** (ou mostrar o Zé Agro no WhatsApp respondendo à pergunta *"Colhi soja em Rio Verde e quero economizar água na próxima safra, o que eu planto?"* acionando `planejar_rotacao_nasa`).
+   - Clicar em **📲 Enviar Plano #1 no WhatsApp** ou abrir **`http://localhost:3000/testar`** (e o QR Code pronto em `assets/qr-whatsapp-pitch-exemplo.png`) para a banca e plateia testarem direto no WhatsApp durante o Pitch Day (ver também [07 — Guia de Slides, Prints e QR Code](07-GUIA-SLIDES-PRINTS-E-QRCODE-PITCH.md)).
 2. **Plano B (Caso falte internet no palco):**
    - Como `src/data/nasa_goias_baseline.json` e `community_signals.json` ficam locais no servidor, `GET /rotacao`, `GET /api/rotacao/cidades` e `POST /api/rotacao/simular` continuam funcionando **100% offline** em milissegundos! Tenham 2 prints de backup das camadas do mapa GIBS caso o Wi-Fi caia.

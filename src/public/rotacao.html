@@ -98,6 +98,30 @@
       font-weight: 600;
     }
 
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-topbar-wa {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #84cc16;
+      color: #123e22;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .btn-topbar-wa:hover {
+      background: #a3e635;
+    }
+
     .dot {
       width: 8px;
       height: 8px;
@@ -674,9 +698,12 @@
           <p>Observações da Terra (NASA Earth) + Solo do Cerrado + Embrapa para Goiás</p>
         </div>
       </div>
-      <div class="status-pill">
-        <span class="dot"></span>
-        <span id="statusTexto">Carregando...</span>
+      <div class="topbar-actions">
+        <a class="btn-topbar-wa" href="/testar">📲 Testar no WhatsApp (QR)</a>
+        <div class="status-pill">
+          <span class="dot"></span>
+          <span id="statusTexto">Carregando...</span>
+        </div>
       </div>
     </div>
   </header>

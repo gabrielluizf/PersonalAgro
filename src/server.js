@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import QRCode from 'qrcode';
-import { getCurrentQR } from './services/whatsapp.js';
+import { getCurrentQR, getBotWhatsAppNumber } from './services/whatsapp.js';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from './services/rotation.js';
 import { registrarSinalAnonimo } from './services/communitySignals.js';
 
@@ -84,8 +84,179 @@ app.get('/ping', (req, res) => {
     res.status(200).send('pong');
 });
 
+const PITCH_DEFAULT_PROMPT = 'Oi Zé Agro! Colhi soja em Rio Verde, compensa plantar de novo?';
+
+function buildWhatsAppDemoUrl(modo = 'exemplo') {
+    const numero = getBotWhatsAppNumber();
+    if (modo === 'limpo') return `https://wa.me/${numero}`;
+    return `https://wa.me/${numero}?text=${encodeURIComponent(PITCH_DEFAULT_PROMPT)}`;
+}
+
+function formatarTelefoneBr(numero) {
+    const d = String(numero || '').replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('55')) {
+        return `+55 (${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
+    }
+    if (d.length === 13 && d.startsWith('55')) {
+        return `+55 (${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
+    }
+    return `+${d}`;
+}
+
 app.get('/rotacao', (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'rotacao.html'));
+});
+
+app.get('/api/whatsapp/qrcode.png', async (req, res) => {
+    try {
+        const modo = req.query.modo === 'limpo' ? 'limpo' : 'exemplo';
+        const url = buildWhatsAppDemoUrl(modo);
+        const png = await QRCode.toBuffer(url, {
+            width: 720,
+            margin: 2,
+            color: { dark: '#123e22', light: '#ffffff' }
+        });
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).send(png);
+    } catch (err) {
+        console.error('Erro ao gerar QR Code do WhatsApp:', err);
+        return res.status(500).send('Erro ao gerar QR Code.');
+    }
+});
+
+app.get('/testar', async (req, res) => {
+    const modo = req.query.modo === 'limpo' ? 'limpo' : 'exemplo';
+    const numero = getBotWhatsAppNumber();
+    const waUrl = buildWhatsAppDemoUrl(modo);
+    const numeroFmt = formatarTelefoneBr(numero);
+    const qrSrc = `/api/whatsapp/qrcode.png?modo=${modo}`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PersonalAgro (Zé Agro) · Testar no WhatsApp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(145deg, #0d2b18 0%, #15512b 55%, #1f6f3d 100%);
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 920px;
+      background: rgba(255, 255, 255, 0.98);
+      color: #172318;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (min-width: 780px) {
+      .panel { grid-template-columns: 340px 1fr; padding: 36px; }
+    }
+    .qr-box {
+      background: #f4f6f0;
+      border: 2px solid #dce4d5;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+    }
+    .qr-box img {
+      width: 100%;
+      max-width: 280px;
+      aspect-ratio: 1;
+      background: #fff;
+      border-radius: 14px;
+      padding: 8px;
+      display: block;
+      margin: 0 auto 12px;
+    }
+    .phone-tag {
+      display: inline-block;
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: #15512b;
+      background: #e7f4eb;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .badge {
+      display: inline-block;
+      background: #e7f4eb;
+      color: #1f6f3d;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 1.7rem; line-height: 1.2; margin-bottom: 10px; }
+    .desc { color: #475569; margin-bottom: 16px; font-size: 0.96rem; }
+    .prompts {
+      background: #f8faf6;
+      border: 1px solid #dce4d5;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .prompts h2 { font-size: 0.86rem; text-transform: uppercase; color: #1f6f3d; margin-bottom: 8px; }
+    .prompts li { margin-left: 18px; font-size: 0.9rem; color: #1e293b; margin-top: 5px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+    }
+    .btn-wa { background: #16a34a; color: #fff; }
+    .btn-alt { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <section class="qr-box">
+      <img src="${qrSrc}" alt="QR Code do Zé Agro no WhatsApp" />
+      <span class="phone-tag">${numeroFmt}</span>
+    </section>
+    <section>
+      <span class="badge">🌾 PersonalAgro · Pitch Day</span>
+      <h1>Aponte a câmera e teste o Zé Agro ao vivo no WhatsApp</h1>
+      <p class="desc">Sem baixar aplicativo e sem cadastro: escaneie o QR Code para conversar por <strong>texto ou áudio</strong> com dados da NASA Earth, Embrapa Cerrados e escoamento regional.</p>
+      <div class="prompts">
+        <h2>Sugestões para testar agora:</h2>
+        <ul>
+          <li><em>"Colhi soja em Rio Verde, compensa plantar de novo?"</em></li>
+          <li><em>"Minha terra tá cansada e seca em Itaguaru, o que aguenta?"</em></li>
+          <li><em>"Quero saber o custo para 5 hectares e pra quem vender"</em></li>
+        </ul>
+      </div>
+      <div class="actions">
+        <a class="btn btn-wa" href="${waUrl}" target="_blank" rel="noopener">📲 Abrir no WhatsApp</a>
+        <a class="btn btn-alt" href="${modo === 'limpo' ? '/testar' : '/testar?modo=limpo'}">${modo === 'limpo' ? '✨ QR com pergunta pronta' : '🎙️ QR para chat livre / áudio'}</a>
+        <a class="btn btn-alt" href="/rotacao">🛰️ Abrir Simulador Web</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>`);
 });
 
 app.get('/api/rotacao/cidades', (req, res) => {

@@ -66,6 +66,12 @@ export function getActiveSock() {
     return activeSock;
 }
 
+export function getBotWhatsAppNumber() {
+    const rawId = activeSock?.user?.id || '';
+    const digits = String(rawId).split(':')[0].split('@')[0].replace(/\D/g, '');
+    return digits || process.env.BOT_WHATSAPP_NUMBER || '556294148425';
+}
+
 // O WhatsApp passou a entregar conversas com o JID interno (@lid) em vez do
 // número real. O número verdadeiro vem no remoteJidAlt; usamos ele para o
 // banco de dados e sessões, mas SEMPRE respondemos no endereço original.

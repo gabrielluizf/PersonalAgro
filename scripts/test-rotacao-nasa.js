@@ -201,6 +201,18 @@ async function runTests() {
         assert.match(simRegJson.whatsapp_texto, /#1 Recomendado/);
         assert.match(simRegJson.whatsapp_texto, /Escoamento/);
         assert.equal(simRegJson.pulso_regional.total_relatos_regiao, antes + 1);
+
+        const respTestar = await fetch(`${baseUrl}/testar`);
+        assert.equal(respTestar.status, 200);
+        const htmlTestar = await respTestar.text();
+        assert.match(htmlTestar, /\/api\/whatsapp\/qrcode\.png/);
+        assert.match(htmlTestar, /wa\.me\/556294148425/);
+
+        const respQrPng = await fetch(`${baseUrl}/api/whatsapp/qrcode.png`);
+        assert.equal(respQrPng.status, 200);
+        assert.match(respQrPng.headers.get('content-type') || '', /image\/png/);
+        const qrBuf = Buffer.from(await respQrPng.arrayBuffer());
+        assert.equal(qrBuf.subarray(1, 4).toString('ascii'), 'PNG');
     } finally {
         server.close();
         fs.writeFileSync(signalsPath, signalsSnapshot, 'utf-8');

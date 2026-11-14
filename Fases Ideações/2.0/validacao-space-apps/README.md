@@ -10,9 +10,13 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 4. [03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo](03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md) — fala cronometrada para os jurados e plano de demo (`/rotacao` + WhatsApp).
 5. [04 — Divisão de Tasks para os 3 Programadores](04-DIVISAO-DE-TASKS-3-DEVS.md) — partilha por arquivos isolados (zero conflito de Git), checklists individuais e cronograma em 4 sprints.
 6. [05 — Proposta do Pitch & Consolidação das Ideias](05-PROPOSTA-DO-PITCH-E-CONSOLIDACAO-DE-IDEIAS.md) — visão executiva de todos os pilares implementados (NASA, Rotação, Escoamento, Adaptação de Fala e Guardrails), estrutura dos 6 slides e Q&A dos jurados.
-7. [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md) — abertura com storytelling (*preço do tomate + Seu José no Cerrado goiano*), Canvas estruturado (dor, problema, solução democratizada, como funciona e receita B2B/B2G) e falas de 3 minutos.
+7. [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md) — abertura com storytelling (*preço do tomate + Seu José no Cerrado goiano*), Canvas estruturado (dor, problema, solução democratizada, como funciona e receita B2B contextual) e falas de 3 minutos.
+8. [07 — Guia de Slides, Prints Passo a Passo e QR Code (Pitch Day)](07-GUIA-SLIDES-PRINTS-E-QRCODE-PITCH.md) — onde posicionar cada print e o QR Code do WhatsApp nos 6 slides, roteiro de 4 mensagens para prints perfeitos e rota ao vivo `/testar`.
 
 ## Atalhos Relacionados no Repositório
+
+- **QR Codes & Prints prontos (`assets/`):** [`assets/qr-whatsapp-pitch-exemplo.png`](assets/qr-whatsapp-pitch-exemplo.png) · [`assets/prints/`](assets/prints/)
+- **Página Ao Vivo do QR Code (WhatsApp):** `GET /testar` (`http://localhost:3000/testar`)
 
 - **Recursos, Sites, APIs, CSVs e JSONs:** [`recursos-e-dados-nasa/README.md`](../../../recursos-e-dados-nasa/README.md)
 - **Simulador Web:** [`src/public/rotacao.html`](../../../src/public/rotacao.html) (`GET /rotacao`)
