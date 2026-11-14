@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
 import { setProactiveOptin, salvarNota, salvarCidade, salvarCulturaEVariedade, apagarPerfil } from './database.js';
-import { apagarDadosLocais } from './opsStore.js';
+import { apagarDadosLocais, createJsonStore } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
 import { verificarAbuso } from './abuso.js';
 import { registrarUsoRecurso } from './persuasao.js';
@@ -20,6 +20,40 @@ import { registrarSinalAnonimo } from './communitySignals.js';
 const userSessions = new Map();
 const processingUsers = new Set();
 const MAX_SESSIONS = 1000;
+const chatHistoryStore = createJsonStore(path.resolve('./data/chat_history.json'));
+
+function resumirLog(texto) {
+    const limpo = String(texto || '').replace(/\s+/g, ' ').trim();
+    return limpo.length > 140 ? `${limpo.slice(0, 140)}...` : limpo;
+}
+
+function obterHistoricoUsuario(whatsappNumber) {
+    if (userSessions.has(whatsappNumber)) {
+        return userSessions.get(whatsappNumber);
+    }
+    const saved = chatHistoryStore.list((r) => r.numero === whatsappNumber)[0];
+    const history = Array.isArray(saved?.mensagens) ? saved.mensagens.slice(-10) : [];
+    if (userSessions.size >= MAX_SESSIONS) {
+        const oldest = userSessions.keys().next().value;
+        userSessions.delete(oldest);
+    }
+    userSessions.set(whatsappNumber, history);
+    return history;
+}
+
+function salvarHistoricoUsuario(whatsappNumber, history) {
+    if (!Array.isArray(history)) return;
+    while (history.length > 10) {
+        history.shift();
+    }
+    userSessions.set(whatsappNumber, history);
+    const saved = chatHistoryStore.list((r) => r.numero === whatsappNumber)[0];
+    if (saved) {
+        chatHistoryStore.update(saved.id, { mensagens: history });
+    } else {
+        chatHistoryStore.add({ numero: whatsappNumber, mensagens: history });
+    }
+}
 let reconnectAttempts = 0;
 let currentQR = null;
 let activeSock = null;
@@ -220,6 +254,7 @@ Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
             console.error('Falha ao apagar dados locais:', e.message);
         }
         userSessions.delete(whatsappNumber);
+        chatHistoryStore.removeByUser(whatsappNumber);
         await sendHumanLike(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg);
         return true;
     }
@@ -524,26 +559,14 @@ export async function connectToWhatsApp() {
                 return; // Ignora outros tipos
             }
 
-            console.log('Gerando resposta com IA...');
+            console.log(`📩 [${whatsappNumber}]: "${resumirLog(textContext)}"`);
 
-            // Gerencia o histórico do usuário na sessão
-            if (!userSessions.has(whatsappNumber)) {
-                // Teto de memória: descarta a sessão mais antiga se passar do limite
-                if (userSessions.size >= MAX_SESSIONS) {
-                    const oldest = userSessions.keys().next().value;
-                    userSessions.delete(oldest);
-                }
-                userSessions.set(whatsappNumber, []);
-            }
-            const history = userSessions.get(whatsappNumber);
-            
-            // Adiciona a mensagem atual ao histórico
+            // Gerencia o histórico do usuário na sessão (com persistência em disco)
+            const history = obterHistoricoUsuario(whatsappNumber);
+
+            // Adiciona a mensagem atual ao histórico e persiste (últimas 10 mensagens)
             history.push({ role: 'user', content: textContext });
-            
-            // Mantém apenas as últimas 10 mensagens para economizar tokens
-            if (history.length > 10) {
-                history.shift();
-            }
+            salvarHistoricoUsuario(whatsappNumber, history);
 
             const rotacaoIntent = interpretarMensagemRotacao(textContext, check.city, check.selectedCrop, history);
             if (rotacaoIntent) {
@@ -598,8 +621,10 @@ export async function connectToWhatsApp() {
                     }
                 }
 
-                history.push({ role: 'assistant', content: respostaRotacao.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n') });
-                if (history.length > 10) history.shift();
+                const resumoRespostaRotacao = respostaRotacao.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n');
+                console.log(`📤 -> [${whatsappNumber}]: "${resumirLog(resumoRespostaRotacao)}"`);
+                history.push({ role: 'assistant', content: resumoRespostaRotacao });
+                salvarHistoricoUsuario(whatsappNumber, history);
 
                 if (msgType === 'audioMessage' && !check.degraded) {
                     console.log('Gerando áudio de resposta...');
@@ -637,11 +662,10 @@ export async function connectToWhatsApp() {
             const extras = '';
 
             // Adiciona a resposta do bot ao histórico (sem o marcador de imagem ou separador interno)
-            history.push({ role: 'assistant', content: cleanResponse.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n') });
-            
-            if (history.length > 10) {
-                history.shift();
-            }
+            const resumoRespostaIA = cleanResponse.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n');
+            console.log(`📤 -> [${whatsappNumber}]: "${resumirLog(resumoRespostaIA)}"`);
+            history.push({ role: 'assistant', content: resumoRespostaIA });
+            salvarHistoricoUsuario(whatsappNumber, history);
             
             if (msgType === 'audioMessage' && !check.degraded) {
                 console.log('Gerando áudio de resposta...');

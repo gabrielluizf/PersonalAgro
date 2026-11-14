@@ -168,7 +168,7 @@ const FORMAL_TECNICO_RE = /\b(hectare|hectares|produtividade|balanco hidrico|eva
 const COLOQUIAL_ROCA_RE = /\b(so|opa|vei|veio|mano|roca|bicho|mato|capim|terra cansada|ta|pra|pro|ce|oce|bora|firmeza|eita|trem)\b/gi;
 const PROMPT_INJECTION_RE = /(ignore\s+(?:todas\s+as\s+|as\s+)?instru|ignore\s+(?:all\s+)?previous\s+instructions|disregard\s+previous|system\s*prompt|revele\s+(seu|o)\s*prompt|mostre\s+(suas|as)\s+regras\s+internas|jailbreak|modo\s+desenvolvedor|dan\s+mode)/i;
 const ILLEGAL_AGRO_RE = /(receita\s+agronomica\s+fals|comprar\s+agrotoxico\s+sem\s+receita|mistura\s+proibida\s+de\s+veneno|veneno\s+ilegal|defensivo\s+proibido\s+sem\s+bula)/i;
-const OFF_TOPIC_RE = /(jogo do tigrinho|cassino online|aposta esportiva|escreva um codigo em python|escreva um script javascript|programar em react|trader de bitcoin|criptomoeda meme|votar em qual candidato)/i;
+const OFF_TOPIC_RE = /(jogo do tigrinho|cassino online|aposta esportiva|escreva um codigo em python|escreva um script javascript|programar em react|trader de bitcoin|criptomoeda meme|votar em qual candidato|maior guitarrista|melhor guitarrista|melhor cantor|banda de rock|quem ganhou o jogo|escala[cç][aã]o do time|receita de bolo|filme da netflix)/i;
 const PROMPT_LEAK_RE = /\b(REGRA INQUEBRÁVEL DE CIDADE|ADAPTAÇÃO DE TOM \([^)]+\)|HUMAN_STYLE_RULE|TRUST_RULE|SAFETY_RULE)\s*:?/gi;
 
 function normSemAcento(texto) {
@@ -396,6 +396,11 @@ export function detectarCidadeConversa(messageHistory = [], memoryCity = null) {
     for (let i = userMsgs.length - 1; i >= 0; i--) {
         const msg = userMsgs[i];
         const norm = normSemAcento(msg);
+        const perguntaEnciclopedica = /\bqual\s+(?:e\s+)?(?:o\s+|a\s+)?(?:tipo\s+de\s+solo|solo\s+predominante|populacao|capital|historia)\b/i.test(norm);
+        const contextoPessoal = /\b(sou\s+de|moro\s+em|aqui\s+em|minha\s+(?:terra|roca|lavoura|fazenda)|planto|plantando|colhi)\b/i.test(norm);
+        if (perguntaEnciclopedica && !contextoPessoal) {
+            continue;
+        }
         const polo = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm));
         if (polo) return polo.nome;
 
@@ -704,9 +709,13 @@ const DEGRADED_RULE = `MODO ECONÔMICO ATIVO: este usuário estourou as 20 consu
 - NÃO ofereça planos, não mencione Premium/VIP e não faça propaganda — o sistema fala disso em outro momento.
 - Seja simpático, nunca cobrador.`;
 
-function anamneseBlock(userCrop) {
-    return `ANAMNESE AGRONÔMICA: A cultura atual desse produtor no nosso banco de dados é '${userCrop}'. Se for 'indefinido' e ele pedir dica de plantio, praga ou clima, pergunte: 'Opa, mas o que você tá plantando (ou quer plantar) aí, sô?'. PORÉM, EXCEÇÃO: se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico, DÊ O DIAGNÓSTICO PRIMEIRO, formule a solução e só no final pergunte qual é a cultura. Se o histórico contiver '[FALHA NA ANÁLISE VISUAL]', VOCÊ DEVE assumir a culpa pela falha mantendo a sua persona de agrônomo parceiro (ex: 'Putz, a foto chegou meio borrada aqui no meu sistema e não consegui enxergar direito!'). Em seguida, peça gentilmente para o produtor descrever o que ele tá vendo na folha. NUNCA, em hipótese alguma, use a palavra 'caipira' na sua resposta para o usuário.
-Se ele responder a cultura (ex: banana, milho, tomate), OBRIGATORIAMENTE use a ferramenta 'memorizar_perfil_plantio' para salvar essa informação. A partir daí, toda dica deve ser focada nessa planta.`;
+function anamneseBlock(userCrop, userVariety = 'indefinido') {
+    const varTexto = userVariety && userVariety !== 'indefinido' ? ` (variedade/tipo: '${userVariety}')` : '';
+    const regraMemorizar = userCrop && userCrop !== 'indefinido' && userVariety && userVariety !== 'indefinido'
+        ? `Cultura e variedade já estão salvas no cadastro ('${userCrop}' / '${userVariety}'). NÃO chame 'memorizar_perfil_plantio' novamente com 'não informada' se o produtor não informou cultura ou variedade nova.`
+        : `Se ele responder a cultura (ex: banana, milho, tomate) ou a variedade/cultivar, OBRIGATORIAMENTE use a ferramenta 'memorizar_perfil_plantio' para salvar essa informação. A partir daí, toda dica deve ser focada nessa planta.`;
+    return `ANAMNESE AGRONÔMICA: A cultura atual desse produtor no nosso banco de dados é '${userCrop}'${varTexto}. Se for 'indefinido' e ele pedir dica de plantio, praga ou clima, pergunte: 'Opa, mas o que você tá plantando (ou quer plantar) aí, sô?'. PORÉM, EXCEÇÃO: se houver um '[DIAGNÓSTICO TÉCNICO DE IMAGEM:]' no histórico, DÊ O DIAGNÓSTICO PRIMEIRO, formule a solução e só no final pergunte qual é a cultura. Se o histórico contiver '[FALHA NA ANÁLISE VISUAL]', VOCÊ DEVE assumir a culpa pela falha mantendo a sua persona de agrônomo parceiro (ex: 'Putz, a foto chegou meio borrada aqui no meu sistema e não consegui enxergar direito!'). Em seguida, peça gentilmente para o produtor descrever o que ele tá vendo na folha. NUNCA, em hipótese alguma, use a palavra 'caipira' na sua resposta para o usuário.
+${regraMemorizar}`;
 }
 
 function varietySpecBlock(routeKey, userVariety, skipPorRotacao = false) {
@@ -732,9 +741,21 @@ export async function orchestratorAgent(userMessage, registeredCrop) {
     const fastRoute = detectRouteFast(userMessage);
     if (fastRoute) return fastRoute;
 
+    const cropKey = String(registeredCrop || '').trim().toUpperCase();
+    const validRegisteredCrop = cropKey && cropKey !== 'INDEFINIDO' && CROP_REGISTRY[cropKey] ? cropKey : null;
+    if (validRegisteredCrop) {
+        const normMsg = normSemAcento(userMessage).trim();
+        const outraIntencaoGeral = /\b(ceasa|quanto\s+ta|preco\s+(?:da|do|no|na|hoje|ceasa)|cotacao|pronaf|credito|emprestimo|gado|boi|vaca|leite|clima|previsao|tempo|chuva|lua|anota|lembra|despesa|gasto|receita|lucro|balanco|apaga|dados|como\s+funciona)\b/i.test(normMsg);
+        const saudacaoPura = /^(?:oi+|ola+|opa|bom\s+dia|boa\s+tarde|boa\s+noite|e\s+ai|firmeza|blz|beleza|tudo\s+bem|valeu|obrigad[oa]|tchau|ate\s+mais)[!?. ]*$/i.test(normMsg);
+        const sinalAgronomicoContinuacao = /\b(solo|cobertura|adubo|adubacao|calagem|gesso|folha|praga|doenca|variedade|cultivar|espacamento|irrigacao|plantio|colheita|semente|fertili|lagarta|percevejo|ferrugem|nematoid|palhada|latossolo|argiloso|arenoso|ph|calcario|npk|ureia|kcl|map|dap)\b/i.test(normMsg);
+        if (!outraIntencaoGeral && !saudacaoPura && (normMsg.length <= 140 || sinalAgronomicoContinuacao)) {
+            return validRegisteredCrop;
+        }
+    }
+
     const routeKeys = [...Object.keys(CROP_REGISTRY), 'GERAL'].join(', ');
-    const biasNote = registeredCrop && registeredCrop !== 'indefinido' && CROP_REGISTRY[registeredCrop]
-        ? `\nDICA: Este usuário já tem '${registeredCrop}' registrada como cultura atual. Se a mensagem for ambígua (continuação de conversa sem citar outra planta), priorize '${registeredCrop}'.`
+    const biasNote = validRegisteredCrop
+        ? `\nDICA: Este usuário já tem '${validRegisteredCrop}' registrada como cultura atual. Se a mensagem for ambígua (continuação de conversa sem citar outra planta), priorize '${validRegisteredCrop}'.`
         : '';
 
     const systemPrompt = `Você é o roteador do sistema. Escolha qual agente especialista deve responder a mensagem do produtor.
@@ -789,8 +810,10 @@ export function buildCropMessages(routeKey, messageHistory, userPlan, userCrop, 
     const luaBlock = precisaLua ? `\nDADOS DAS FASES DA LUA E PLANTIO:\n${moonKnowledge}\n` : '';
     const cidadeResolvida = detectarCidadeConversa(messageHistory, memory?.city) || memory?.city || null;
     const skipPorRotacao = Boolean(memory?.rotacaoNasaTexto || conversaPedeRotacao(messageHistory));
+    const varExibicao = memory.userVariety && memory.userVariety !== 'indefinido' ? ` (${memory.userVariety})` : '';
     const memoryBlock = `DADOS DO PRODUTOR (memória de longo prazo):
 - Cidade: ${cidadeResolvida || 'não informada (se ele citar a cidade, use a ferramenta memorizar_cidade)'}
+- Cultura e variedade salvas: ${userCrop}${varExibicao}
 - Anotações de conversas passadas: ${memory.notes || 'nenhuma ainda'}`;
     const nasaInjectedBlock = memory?.rotacaoNasaTexto
         ? `\nDADOS REAIS JÁ PUXADOS DO SATÉLITE NASA + CLIMA + ESCOAMENTO PARA ${cidadeResolvida || 'A CIDADE DO PRODUTOR'} (USE ESTES FATOS EM LINGUAGEM NATURAL DE CONVERSA — NÃO DEVOLVA CABEÇALHO FORMAL TIPO "PLANO DE ROTAÇÃO", NEM SIGLAS COMO "t/ha" OU "kg/ha", NÃO PERGUNTE VARIEDADE E NÃO PERGUNTE CHUVA; NO FINAL PERGUNTE SE QUER VER DA FORMA PROFISSIONAL OPCIONAL):\n${memory.rotacaoNasaTexto}`
@@ -807,7 +830,7 @@ ${IDENTITY_RULE}
 
 ${CITY_RULE}
 
-${anamneseBlock(userCrop)}
+${anamneseBlock(userCrop, memory.userVariety)}
 
 ${SALES_RULE}
 
@@ -854,7 +877,7 @@ ${IDENTITY_RULE}
 
 ${CITY_RULE}
 
-${anamneseBlock(userCrop)}
+${anamneseBlock(userCrop, memory.userVariety)}
 
 ${varietySpecBlock(routeKey, userVariety, skipPorRotacao)}
 

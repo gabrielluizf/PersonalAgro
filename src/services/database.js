@@ -3,8 +3,11 @@ import { atualizarPerfilLocal, limparPerfilLocal } from '../middlewares/subscrip
 
 export async function salvarCulturaEVariedade(whatsappNumber, cultura, variedade) {
     const updateData = { selected_crop: cultura };
-    if (variedade) {
-        updateData.crop_variety = variedade;
+    const varTrim = String(variedade || '').trim();
+    const varNorm = varTrim.toLowerCase();
+    const VARIEDADE_IGNORAR = new Set(['', 'indefinido', 'indefinida', 'não informada', 'nao informada', 'não informado', 'nao informado', 'n/a', 'nenhuma', 'nenhum']);
+    if (varTrim && !VARIEDADE_IGNORAR.has(varNorm)) {
+        updateData.crop_variety = varTrim;
     }
     try { atualizarPerfilLocal(whatsappNumber, updateData); } catch {}
 

@@ -102,14 +102,25 @@ export async function checkMessageLimit(whatsappNumber) {
       return { allowed: false, reply: "🌾 Opa! Tivemos um problema no sistema. Tente novamente mais tarde." };
     }
 
-    // Se não existir, insere com o ciclo mensal começando agora
+    const regLocal = quotaLocal.list((r) => r.numero === whatsappNumber)[0] || null;
+    const cropValido = (v) => v && !['indefinido', 'indefinida', 'não informada', 'nao informada', 'não informado', 'nao informado'].includes(String(v).trim().toLowerCase());
+
+    // Se não existir, insere com o ciclo mensal começando agora (mesclando contingência local se houver)
     if (!profile) {
+      const insertPayload = {
+        whatsapp_number: whatsappNumber,
+        quota_reset_at: regLocal?.quota_reset_at || new Date(Date.now() + CYCLE_DAYS * 24 * 60 * 60 * 1000).toISOString()
+      };
+      if (regLocal) {
+        if (cropValido(regLocal.selected_crop)) insertPayload.selected_crop = regLocal.selected_crop;
+        if (cropValido(regLocal.crop_variety)) insertPayload.crop_variety = regLocal.crop_variety;
+        if (regLocal.city) insertPayload.city = regLocal.city;
+        if (regLocal.notes) insertPayload.notes = regLocal.notes;
+        if (Number(regLocal.messages_used) > 0) insertPayload.messages_used = Number(regLocal.messages_used);
+      }
       const { data: newProfile, error: insertError } = await supabase
         .from('profiles')
-        .insert([{
-          whatsapp_number: whatsappNumber,
-          quota_reset_at: new Date(Date.now() + CYCLE_DAYS * 24 * 60 * 60 * 1000).toISOString()
-        }])
+        .insert([insertPayload])
         .select()
         .single();
 
@@ -120,6 +131,44 @@ export async function checkMessageLimit(whatsappNumber) {
       profile = newProfile;
       // Lead novo: dispara a sequência de boas-vindas no whatsapp.js
       var isNewLead = true;
+    }
+
+    // Sincroniza campos que tenham sido salvos no contingenciamento local enquanto o Supabase estava offline
+    if (regLocal && profile) {
+      const syncPatch = {};
+      if (!cropValido(profile.selected_crop) && cropValido(regLocal.selected_crop)) {
+        syncPatch.selected_crop = regLocal.selected_crop;
+      }
+      if (!cropValido(profile.crop_variety) && cropValido(regLocal.crop_variety)) {
+        syncPatch.crop_variety = regLocal.crop_variety;
+      }
+      if (!profile.city && regLocal.city) {
+        syncPatch.city = regLocal.city;
+      }
+      if (!profile.notes && regLocal.notes) {
+        syncPatch.notes = regLocal.notes;
+      }
+      if (Object.keys(syncPatch).length > 0) {
+        const { error: syncError } = await supabase
+          .from('profiles')
+          .update(syncPatch)
+          .eq('whatsapp_number', whatsappNumber);
+        if (!syncError) {
+          profile = { ...profile, ...syncPatch };
+        }
+      }
+    }
+
+    // Mantém uma cópia espelho local atualizada para contingência
+    if (profile) {
+      const mirrorPatch = {};
+      if (cropValido(profile.selected_crop)) mirrorPatch.selected_crop = profile.selected_crop;
+      if (cropValido(profile.crop_variety)) mirrorPatch.crop_variety = profile.crop_variety;
+      if (profile.city) mirrorPatch.city = profile.city;
+      if (profile.notes) mirrorPatch.notes = profile.notes;
+      if (Object.keys(mirrorPatch).length > 0) {
+        atualizarPerfilLocal(whatsappNumber, mirrorPatch);
+      }
     }
 
     // B) Renovação do ciclo mensal: passou a data, zera a cota e abre novo ciclo

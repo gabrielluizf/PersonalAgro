@@ -18,7 +18,8 @@ import {
     executarRotacaoNasaERegistrar,
     detectarCidadeConversa,
     conversaPedeRotacao,
-    resolverSaidaRotacao
+    resolverSaidaRotacao,
+    orchestratorAgent
 } from '../src/services/ai.js';
 import { atualizarPerfilLocal, limparPerfilLocal } from '../src/middlewares/subscription.js';
 import { splitMessage } from '../src/services/whatsapp.js';
@@ -570,6 +571,16 @@ async function runTests() {
     assert.match(baloesUruana[0], /Uruana/);
     assert.doesNotMatch(baloesUruana[0], /variedade/i);
     assert.match(baloesUruana[1], /quer saber o custo ou algo do tipo/i);
+
+    // Regressão memória e roteamento: pergunta enciclopédica não sobrescreve cidade, off-topic bloqueia e cultura continua
+    assert.equal(
+        detectarCidadeConversa([{ role: 'user', content: 'qual o tipo de solo predominante na região de passo fundo' }], 'Uruana'),
+        'Uruana'
+    );
+    const foraEscopoGuitarrista = verificarGuardrailInput('qual o nome do maior guitarrista do mundo?');
+    assert.equal(foraEscopoGuitarrista.bloqueado, true);
+    assert.equal(foraEscopoGuitarrista.motivo, 'fora_de_escopo');
+    assert.equal(await orchestratorAgent('Não fiz cobertura, quero saber qual é a ideal?', 'milho'), 'MILHO');
 
     // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
     const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);
