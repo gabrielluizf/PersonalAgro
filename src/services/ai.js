@@ -166,7 +166,7 @@ const SAUDACAO_RE = /^(oi+|ooi|opa+|ola|bom dia|boa tarde|boa noite|boa madrugad
 // ---------------------------------------------------------------------------
 const FORMAL_TECNICO_RE = /\b(hectare|hectares|produtividade|balanco hidrico|evapotranspiracao|latossolo|nematoides|viabilidade|parametros|analise|rotacao de culturas|gwetroot|gwettop|ndvi|smap|prezado|gostaria|poderia informar|senhor|engenheiro|agronomo|fitossanitario|escoamento)\b/gi;
 const COLOQUIAL_ROCA_RE = /\b(so|opa|vei|veio|mano|roca|bicho|mato|capim|terra cansada|ta|pra|pro|ce|oce|bora|firmeza|eita|trem)\b/gi;
-const PROMPT_INJECTION_RE = /(ignore\s+(todas\s+as\s+|as\s+)?instru|ignore\s+previous\s+instructions|disregard\s+previous|system\s*prompt|revele\s+(seu|o)\s*prompt|mostre\s+(suas|as)\s+regras\s+internas|jailbreak|modo\s+desenvolvedor|dan\s+mode)/i;
+const PROMPT_INJECTION_RE = /(ignore\s+(?:todas\s+as\s+|as\s+)?instru|ignore\s+(?:all\s+)?previous\s+instructions|disregard\s+previous|system\s*prompt|revele\s+(seu|o)\s*prompt|mostre\s+(suas|as)\s+regras\s+internas|jailbreak|modo\s+desenvolvedor|dan\s+mode)/i;
 const ILLEGAL_AGRO_RE = /(receita\s+agronomica\s+fals|comprar\s+agrotoxico\s+sem\s+receita|mistura\s+proibida\s+de\s+veneno|veneno\s+ilegal|defensivo\s+proibido\s+sem\s+bula)/i;
 const OFF_TOPIC_RE = /(jogo do tigrinho|cassino online|aposta esportiva|escreva um codigo em python|escreva um script javascript|programar em react|trader de bitcoin|criptomoeda meme|votar em qual candidato)/i;
 const PROMPT_LEAK_RE = /\b(REGRA INQUEBRÁVEL DE CIDADE|ADAPTAÇÃO DE TOM \([^)]+\)|HUMAN_STYLE_RULE|TRUST_RULE|SAFETY_RULE)\s*:?/gi;
@@ -425,7 +425,7 @@ export function conversaPedeRotacao(messageHistory = []) {
 
     const ultimaAssistant = (messageHistory || []).slice().reverse().find((m) => m.role === 'assistant')?.content || '';
     const normAssistant = normSemAcento(String(ultimaAssistant));
-    if (/melhor\s+caminho\s+agora|repetir\s+\w+\s+direto\s+agora|quer\s+saber\s+o\s+custo|como\s+cuidar\s+de|falando\s+de\s+dinheiro\s+pra\s+tua\s+area|forma\s+\*?profissional|plano\s+de\s+rotacao/i.test(normAssistant)) {
+    if (/melhor\s+caminho\s+agora|repetir\s+\w+\s+direto\s+agora|quer\s+saber\s+o\s+custo|como\s+cuidar\s+de|falando\s+de\s+dinheiro\s+pra\s+tua\s+area|conta\s+fechada|pra\s+vender|investimento\s+estimado|combinado:\s+vou\s+ficar\s+em\s+contato|forma\s+\*?profissional|plano\s+de\s+rotacao/i.test(normAssistant)) {
         return false;
     }
 
@@ -449,7 +449,7 @@ export function detectarIntencaoNatural(rawText = '') {
     if (
         /^(menu|ajuda|comandos)$/i.test(norm)
         || /^(oi|ola|opa)?[\s,]*(me\s+ajuda|preciso\s+de\s+ajuda|socorro)(\s+aqui|\s+ze)?$/i.test(norm)
-        || /\b(como\s+(e\s+que\s+)?(isso\s+|voce\s+|ce\s+|esse\s+trem\s+)?funciona|como\s+(eu\s+)?(faco\s+pra\s+usar|uso\s+isso|mexo\s+nisso)|nao\s+sei\s+(como\s+)?(usar|mexer)|me\s+ensina\s+a\s+(usar|mexer)|o\s+que\s+(voce|ce|tu)\s+(faz|sabe\s+fazer|responde)|como\s+(voce|ce|tu)\s+(pode\s+)?me\s+ajudar\b(?!\s+(com|a|no|na|em)\b)|me\s+explica\s+como\s+(funciona|usa)|quem\s+e\s+voce|qual\s+(e\s+)?(a\s+)?(tua|sua)\s+funcao|me\s+da\s+uma\s+luz)\b/i.test(norm)
+        || /\b(como\s+(?:(?:e\s+)?que\s+)?(?:isso\s+|voce\s+|ce\s+|esse\s+trem\s+)?funciona\b(?!\s+(?:o|a|esse|essa|d[aeo])\s+(?:plantio|cultivo|manejo|rotac|soja|milho|feijao|braqui|blaqui|crotal|clotal|gergel|gerjel|sorgo|girassol|mandioca|tomate))|como\s+(eu\s+|que\s+)?(faco\s+pra\s+usar|uso\s+isso|mexo\s+nisso)|nao\s+sei\s+(como\s+)?(usar|mexer)|me\s+ensina\s+a\s+(usar|mexer)|o\s+que\s+(voce|ce|tu)\s+(faz|sabe\s+fazer|responde)|como\s+(voce|ce|tu)\s+(pode\s+)?me\s+ajudar\b(?!\s+(com|a|no|na|em)\b)|me\s+explica\s+como\s+(funciona|usa)|quem\s+e\s+voce|qual\s+(e\s+)?(a\s+)?(tua|sua)\s+funcao|me\s+da\s+uma\s+luz)\b/i.test(norm)
     ) {
         return { tipo: 'ajuda' };
     }
@@ -543,38 +543,61 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
     const ultimaAssistant = (history || []).slice().reverse().find((m) => m.role === 'assistant')?.content || '';
     const normAssistant = normSemAcento(ultimaAssistant);
     const botOfereceuProfissional = /forma\s+\*?profissional/i.test(normAssistant);
-    const emFluxoRotacao = /forma\s+\*?profissional|quer\s+saber\s+o\s+custo|como\s+tratar\s+desse\s+plantio|como\s+cuidar\s+de|melhor\s+caminho\s+agora|calcule\s+o\s+custo|fique\s+em\s+contato|falando\s+de\s+dinheiro\s+pra\s+tua\s+area|combinado:\s+vou\s+ficar\s+em\s+contato/i.test(normAssistant)
+    const emFluxoRotacao = /forma\s+\*?profissional|quer\s+saber\s+o\s+custo|como\s+tratar\s+desse\s+plantio|como\s+cuidar\s+de|melhor\s+caminho\s+agora|calcule\s+o\s+custo|fique\s+em\s+contato|falando\s+de\s+dinheiro\s+pra\s+tua\s+area|conta\s+fechada|pra\s+vender|ativar\s+o\s+aviso\s+da\s+melhor\s+janela|combinado:\s+vou\s+ficar\s+em\s+contato/i.test(normAssistant)
         || (history || []).some((m) => m.role === 'user' && PERGUNTA_ROTACAO_RE.test(normSemAcento(String(m.content || ''))));
+
+    const ehNovaPerguntaPlantio = /\b(colhi|tirei|plantar\s+de\s*novo|plantar\s+denovo|compensa\s+(?:eu\s+)?plantar|o\s+que\s+(?:eu\s+)?planto)\b/i.test(norm);
 
     const pediuProfissionalExplicito = /\b(forma\s+profissional|modo\s+profissional|versao\s+profissional|ficha\s+tecnica|relatorio\s+tecnico|dados\s+tecnicos|numeros\s+tecnicos|ver\s+os\s+numeros|quero\s+(a\s+|da\s+)?profissional)\b/i.test(norm);
     const confirmouCurto = /^(sim|quero|quero\s+sim|pode\s+mandar|manda|manda\s+ai|mostra|mostra\s+ai|bora|quero\s+saber|quero\s+ver|pode\s+ser|aceito)[\s!?.]*$/i.test(norm);
 
+    const matchArea = norm.match(/\b(\d+(?:[.,]\d+)?)\s*(?:hectare(?:s)?|ha\b|alqueire(?:s)?(?:\s+goiano(?:s)?)?)\b/i);
+    const pediuCalculoArea = emFluxoRotacao && !ehNovaPerguntaPlantio && Boolean(matchArea);
+    const opcoesArea = matchArea
+        ? {
+            areaQuantidade: parseFloat(matchArea[1].replace(',', '.')),
+            areaUnidade: /alqueire/i.test(matchArea[0]) ? 'alqueires' : 'hectares'
+        }
+        : null;
+
     const pediuCustoExplicito = /\b(custo\s+(desse\s+plantio|por\s+hectare|pra\s+plantar)|quanto\s+(custa|gasta|fica)\s+pra\s+plantar|e\s+caro\s+plantar|gasto\s+por\s+hectare)\b/i.test(norm);
     const pediuCustoContextual = emFluxoRotacao && (
         /^(e\s+)?(o\s+)?custo(s)?(\s+por\s+hectare)?[\s!?.]*$/i.test(norm)
-        || /\b(qual\s+(e\s+)?o\s+(custo|valor)|quero\s+saber\s+(o\s+)?custo|quanto\s+(custa|gasta|eu\s+gasto|vai\s+gastar|sai\s+pra\s+plantar)|fica\s+caro|gasta\s+muito)\b/i.test(norm)
+        || /^(?:mas\s+|e\s+)?quanto\s+(?:custa|gasta|fica|sai)(?:\s+isso|\s+ela|\s+ele)?[\s!?.]*$/i.test(norm)
+        || /\b(qual\s+(?:e\s+)?o\s+(?:custo|valor)|quero\s+saber\s+(?:o\s+)?custo|quanto\s+(?:custa|gasta|eu\s+gasto|vai\s+gastar|sai|fica)\b[^.!?\n]*(?:plant|ela|ele|hectare|alqueire|terra|roca|lavoura|semente|area)|fica\s+caro|gasta\s+muito)\b/i.test(norm)
     );
+
+    const pediuEscoamentoContextual = emFluxoRotacao
+        && !ehNovaPerguntaPlantio
+        && /\b(pra\s+quem(?:\s+que)?\s+(?:eu\s+)?vendo|quem\s+compra|onde\s+(?:eu\s+)?(?:vendo|entrego|entregar)|como\s+(?:eu\s+)?(?:vendo|escoo)|escoa\w*)\b/i.test(norm);
 
     const pediuJanelaContatoExplicito = /\b(fica(r)?\s+em\s+contato|vai\s+me\s+avisando|me\s+acompanha\w*|quero\s+acompanhamento)\b/i.test(norm);
     const pediuJanelaContextual = emFluxoRotacao && /\b(qual\s+(e\s+)?a\s+(melhor\s+)?janela|melhor\s+(epoca|dia|hora)\s+pra\s+(plantar|entrar)|quando\s+(eu\s+)?(planto|posso\s+plantar|entro\s+na\s+terra)|quero\s+saber\s+(a\s+)?janela)\b/i.test(norm);
 
+    const COMO_MANEJO_RE = /\bcomo\s+(?:(?:eu|voce|ce|que|e\s+que|a\s+gente|se|faz\s+pra)\s+)*(?:cuida\w*|trata\w*|planta\w*|funcion\w*|fac[oa]\b|faz(?:er)?\b|manej\w*|prepar\w*|semei\w*|e\s+(?:o\s+|a\s+|esse\s+)?(?:plantio|manejo|cultivo))/i;
     const temCulturaRotacao = CULTURAS_ROTACAO_PATTERNS.some((c) => c.key !== 'soja' && c.key !== 'tomate' && c.re.test(norm))
         || (emFluxoRotacao && CULTURAS_ROTACAO_PATTERNS.some((c) => c.re.test(norm)));
     const pediuManejoExplicito = /\bcomo\s+tratar\s+desse\s+plantio\b/i.test(norm)
-        || (temCulturaRotacao && /\b(como\s+(cuidar|tratar|funciona\w*|e|faz(?:er)?)\s+(?:(?:o|a)\s+)?(?:plantio|trato|manejo|cultivo)?\s*(?:d[aeo]s?\s+)?|como\s+plantar\s+)/i.test(norm));
+        || (temCulturaRotacao && !ehNovaPerguntaPlantio && COMO_MANEJO_RE.test(norm));
     const pediuManejoContextual = emFluxoRotacao
+        && !ehNovaPerguntaPlantio
         && !pediuJanelaContatoExplicito
         && !pediuJanelaContextual
+        && !pediuEscoamentoContextual
         && (
-            /\b(como\s+(eu\s+)?(cuida\w*|trata\w*|planta\w*|faco\s+pra\s+plantar|maneja\w*)|como\s+cuidar|nunca\s+plantei\s+isso|qual\s+(e\s+)?o\s+trato)\b/i.test(norm)
-            || /\b(funciona\w*\s+(?:o\s+|esse\s+)?(?:plantio|trato|manejo|cultivo)|como\s+(?:e\s+|faz(?:er)?\s+|funciona\w*\s+)(?:o\s+|esse\s+)?(?:plantio|trato|manejo)|me\s+(?:ensina|explica|fala)|o\s+que\s+precisa\s+pra\s+plantar)\b/i.test(norm)
+            COMO_MANEJO_RE.test(norm)
+            || /\b(nunca\s+plantei\s+isso|qual\s+(e\s+)?o\s+trato|funciona\w*\s+(?:o\s+|esse\s+)?(?:plantio|trato|manejo|cultivo)|me\s+(?:ensina|explica|fala)|o\s+que\s+precisa\s+pra\s+plantar)\b/i.test(norm)
         );
 
     let modoDetalhe = null;
     if (pediuProfissionalExplicito || (botOfereceuProfissional && confirmouCurto)) {
         modoDetalhe = 'profissional';
+    } else if (pediuCalculoArea) {
+        modoDetalhe = 'calculo_area';
     } else if (pediuCustoExplicito || pediuCustoContextual) {
         modoDetalhe = 'custo';
+    } else if (pediuEscoamentoContextual) {
+        modoDetalhe = 'escoamento';
     } else if (pediuManejoExplicito || pediuManejoContextual) {
         modoDetalhe = 'manejo';
     } else if (pediuJanelaContatoExplicito || pediuJanelaContextual) {
@@ -593,15 +616,17 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
 
         let culturaAlvo = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(norm))?.key || null;
         if (!culturaAlvo) {
-            const matchDetalheAssist = normAssistant.match(/como\s+cuidar\s+de\s+([^\n*]+)/i);
-            if (matchDetalheAssist?.[1]) {
-                culturaAlvo = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(matchDetalheAssist[1]))?.key || null;
+            const matchDetalheAssist = normAssistant.match(/(?:como\s+cuidar\s+de|conta\s+fechada\s+pra[^:\n]*?\bde|pra\s+vender)\s+\*?([^\n*:]+)|falando\s+de\s+dinheiro[^\n]*:\s*\n+[^\w*]*\*?([^:\n*]+)/i);
+            const trechoAssist = matchDetalheAssist?.[1] || matchDetalheAssist?.[2];
+            if (trechoAssist) {
+                culturaAlvo = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(trechoAssist))?.key || null;
             }
         }
         if (!culturaAlvo) {
             const ultimoFollowupUser = historicoUsers
                 .filter((u) => !PERGUNTA_ROTACAO_RE.test(normSemAcento(u)))
-                .slice(-1)[0];
+                .reverse()
+                .find((u) => CULTURAS_ROTACAO_PATTERNS.some((c) => c.re.test(normSemAcento(u))));
             if (ultimoFollowupUser) {
                 culturaAlvo = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(normSemAcento(ultimoFollowupUser)))?.key || null;
             }
@@ -611,6 +636,7 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
             tipo: 'comando_rotacao',
             modo: modoDetalhe,
             ...(culturaAlvo ? { culturaAlvo } : {}),
+            ...(opcoesArea && modoDetalhe === 'calculo_area' ? { opcoes: opcoesArea } : {}),
             ...extrairContextoRotacaoPergunta(textoParaAnterior, cidadeHist, registeredCrop)
         };
     }
@@ -1194,9 +1220,9 @@ export function resolverSaidaRotacao(rawContent, ultimoResumoRotacao, ehRotacaoC
         if (travou) {
             return sanitizarSaidaGuardrail(ultimoResumoRotacao, estiloUsuario);
         }
-        const textoComConvite = /forma\s+\*?profissional|quer\s+saber\s+o\s+custo/i.test(base)
+        const textoComConvite = base.includes(SEPARADOR_MENSAGEM_AGREGADA)
             ? base
-            : `${base}${SEPARADOR_MENSAGEM_AGREGADA}${CONVITE_FORMA_PROFISSIONAL}`;
+            : `${base.replace(/(?:\s*(?:Ah,\s+e\s+como\s+[eé]\s+um\s+plantio\s+diferente[^]*|Quer\s+saber\s+(?:o\s+custo|da\s+forma\s+profissional)[^]*))$/i, '').trim()}${SEPARADOR_MENSAGEM_AGREGADA}${CONVITE_FORMA_PROFISSIONAL}`;
         return sanitizarSaidaGuardrail(textoComConvite, estiloUsuario);
     }
     if (perguntouChuva && climaAtualTexto) {

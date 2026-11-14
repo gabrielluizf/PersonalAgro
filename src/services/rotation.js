@@ -776,6 +776,7 @@ export const CONVITE_FORMA_PROFISSIONAL = 'Ah, e como é um plantio diferente, *
 
 const GUIA_PRATICO_CULTURAS = {
     braquiaria: {
+        faixa_reais: [350, 650],
         custo_ha: 'R$ 350 a R$ 650 por hectare só pra formar cobertura (semente + plantio a lanço ou na linha)',
         retorno_bolso: 'É o caminho mais barato: protege a terra do sol, segura umidade pra próxima soja/milho e ainda pode virar pasto pro gado na seca se você mexer com criação.',
         como_tratar: [
@@ -785,6 +786,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     crotalaria: {
+        faixa_reais: [500, 900],
         custo_ha: 'R$ 500 a R$ 900 por hectare (semente e semeadura)',
         retorno_bolso: 'Corta bem o gasto com adubo nitrogenado da próxima safra porque puxa nitrogênio do ar pra dentro da terra e derruba nematoide sem depender tanto de defensivo caro.',
         como_tratar: [
@@ -794,6 +796,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     gergelim: {
+        faixa_reais: [1200, 1900],
         custo_ha: 'R$ 1.200 a R$ 1.900 por hectare (bem mais enxuto que milho ou soja)',
         retorno_bolso: 'Exige pouco investimento de entrada, aguenta sol forte e dá receita direta na venda pra cerealistas e exportação — ótimo pra fazer caixa sem arriscar muito.',
         como_tratar: [
@@ -803,6 +806,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     sorgo: {
+        faixa_reais: [1800, 2600],
         custo_ha: 'R$ 1.800 a R$ 2.600 por hectare (cerca de 30% a 40% mais barato que milho safrinha)',
         retorno_bolso: 'Gasta bem menos adubo e aguenta veranico melhor que o milho, entregando grão com saída certa pra ração/confinamento e ainda deixando muita palha.',
         como_tratar: [
@@ -812,6 +816,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     milho: {
+        faixa_reais: [3500, 5200],
         custo_ha: 'R$ 3.500 a R$ 5.200 por hectare dependendo da tecnologia da semente e do adubo',
         retorno_bolso: 'Custa mais caro pra pôr no chão, então só compensa se tiver umidade segura e controle firme de cigarrinha e lagarta pra colher bem e pagar a conta.',
         como_tratar: [
@@ -821,6 +826,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     feijao: {
+        faixa_reais: [2800, 4300],
         custo_ha: 'R$ 2.800 a R$ 4.300 por hectare',
         retorno_bolso: 'Volta rápido pro bolso porque fecha ciclo em menos de 90 dias, mas pede olho vivo em mosca-branca e fungo se chover demais.',
         como_tratar: [
@@ -830,6 +836,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     mandioca: {
+        faixa_reais: [3200, 4800],
         custo_ha: 'R$ 3.200 a R$ 4.800 por hectare no primeiro ano (manivas, preparo e capina)',
         retorno_bolso: 'Aguenta seca depois de pega e garante dinheiro na venda de raiz ou farinha, mesmo em anos mais difíceis de chuva.',
         como_tratar: [
@@ -839,6 +846,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     girassol: {
+        faixa_reais: [2000, 2900],
         custo_ha: 'R$ 2.000 a R$ 2.900 por hectare',
         retorno_bolso: 'Puxa água lá de baixo com raiz profunda, quebra pragas das outras lavouras e tem demanda boa pra óleo e silagem.',
         como_tratar: [
@@ -848,6 +856,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     soja: {
+        faixa_reais: [3800, 5500],
         custo_ha: 'R$ 3.800 a R$ 5.500 por hectare (semente, adubo, inoculante e defensivos)',
         retorno_bolso: 'Só paga bem se entrar em solo descansado e com palhada; repetir na mesma área aumenta gasto com fungicida e risco de perda.',
         como_tratar: [
@@ -857,6 +866,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     tomate: {
+        faixa_reais: [12000, 22000],
         custo_ha: 'Custo alto de manejo intensivo (varia muito entre estaca/gotejo e canteiro)',
         retorno_bolso: 'Dá ótimo dinheiro por caixa quando acerta o preço, mas não perdoa descuido com água, doença ou falta de comprador combinado.',
         como_tratar: [
@@ -866,6 +876,7 @@ const GUIA_PRATICO_CULTURAS = {
         ]
     },
     pasto_fraco: {
+        faixa_reais: [600, 1300],
         custo_ha: 'R$ 600 a R$ 1.300 por hectare na reforma (gradagem leve, semente e correção inicial)',
         retorno_bolso: 'Reformar pasto cansado ou intercalar lavoura rápida dobra a lotação depois e recupera o ganho do gado.',
         como_tratar: [
@@ -926,11 +937,24 @@ export function formatarRotacaoNaturalWhatsApp(r) {
     return `${corpoPrincipal}${SEPARADOR_MENSAGEM_AGREGADA}${CONVITE_FORMA_PROFISSIONAL}`;
 }
 
+function resolverEtapaInicialPlano(plano) {
+    if (!plano) return { key: 'braquiaria', nome: 'Braquiária' };
+    if (plano.etapas?.[0]?.key) return plano.etapas[0];
+    const nome0 = plano.etapas_detalhadas?.[0]?.cultura
+        || plano.titulo?.split('→')?.[0]?.trim()
+        || '';
+    const key0 = normalizarCulturaKey(nome0);
+    return {
+        key: key0,
+        nome: CULTURAS_CERRADO[key0]?.nome || nome0 || 'Braquiária'
+    };
+}
+
 /**
  * Gera a resposta prática de acompanhamento quando o produtor responde à pergunta agregada
- * perguntando sobre custos, como cuidar/tratar da cultura diferente, ou janela + contato contínuo.
+ * perguntando sobre custos, cálculo de área, como cuidar/tratar, escoamento ou janela + contato contínuo.
  */
-export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey = null) {
+export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey = null, opcoes = {}) {
     if (!r?.ok || !r.ranking?.length) {
         return 'Me fala tua cidade e qual planta você quer ver que eu já calculo o custo e os cuidados pra você!';
     }
@@ -943,8 +967,8 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
 
     const etapaAlvo = (culturaAlvoKey && CULTURAS_CERRADO[culturaAlvoKey])
         ? { key: culturaAlvoKey, nome: CULTURAS_CERRADO[culturaAlvoKey].nome }
-        : (top1.etapas?.[0] || { key: 'braquiaria', nome: 'Braquiária' });
-    const etapaAlt = top2?.etapas?.[0] || null;
+        : resolverEtapaInicialPlano(top1);
+    const etapaAlt = top2 ? resolverEtapaInicialPlano(top2) : null;
 
     const guiaPrincipal = GUIA_PRATICO_CULTURAS[etapaAlvo.key] || GUIA_PRATICO_CULTURAS.braquiaria;
     const guiaAlt = etapaAlt ? GUIA_PRATICO_CULTURAS[etapaAlt.key] : null;
@@ -959,6 +983,49 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
             `Quer que eu faça a conta fechada pro tamanho da tua roça? Só me falar quantos hectares ou alqueires você vai mexer! Se quiser também, te explico *como cuidar desse plantio do zero* ou *fico em contato te avisando a melhor janela*.`
         ].filter(Boolean);
         return linhas.join('\n\n');
+    }
+
+    if (modo === 'calculo_area') {
+        const qtd = Math.max(0.1, Number(opcoes?.areaQuantidade) || 1);
+        const ehAlqueire = opcoes?.areaUnidade === 'alqueires';
+        const hectares = ehAlqueire ? qtd * 4.84 : qtd;
+        const [minHa, maxHa] = guiaPrincipal.faixa_reais || [350, 650];
+        const totalMin = Math.round(minHa * hectares);
+        const totalMax = Math.round(maxHa * hectares);
+        const fmtReais = (v) => `R$ ${Number(v).toLocaleString('pt-BR')}`;
+        const fmtNum = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+        const areaLabel = ehAlqueire
+            ? `${fmtNum(qtd)} ${qtd === 1 ? 'alqueire goiano' : 'alqueires goianos'} (cerca de ${fmtNum(hectares)} hectares)`
+            : `${fmtNum(hectares)} ${hectares === 1 ? 'hectare' : 'hectares'}`;
+        return [
+            `Fazendo a conta fechada pra *${areaLabel}* de *${etapaAlvo.nome}* aí em *${cidadeNome}*:`,
+            `• Investimento estimado: entre *${fmtReais(totalMin)}* e *${fmtReais(totalMax)}* (${fmtReais(minHa)} a ${fmtReais(maxHa)}/ha). ${guiaPrincipal.retorno_bolso}`,
+            `Se quiser calcular outra área ou outra planta, é só falar! Quer ver também o *passo a passo de como cuidar* ou *ativar o aviso da melhor janela*?`
+        ].join('\n\n');
+    }
+
+    if (modo === 'escoamento') {
+        const planoComCultura = r.ranking.find((item) =>
+            item.etapas_detalhadas?.some((e) => normalizarCulturaKey(e.cultura) === etapaAlvo.key)
+        ) || top1;
+        const canal = CANAIS_ESCOAMENTO_GOIAS[c.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
+        let ondeVender = canal.canais_por_cultura?.[etapaAlvo.key];
+        if (!ondeVender) {
+            if (etapaAlvo.key === 'braquiaria') {
+                ondeVender = `A braquiária costuma virar economia dentro da própria roça (palhada pra segurar umidade ou pasto pro gado na seca), mas semente e feno têm saída com pecuaristas e lojas agro na região (${canal.compradores_principais}).`;
+            } else if (etapaAlvo.key === 'crotalaria') {
+                ondeVender = `A crotalária trabalha primeiro como adubo verde dentro da tua terra pra cortar gasto com ureia/defensivo, ou com venda de sementes pra cerealistas e revendas da região.`;
+            } else {
+                ondeVender = planoComCultura?.escoamento?.canal_recomendado || canal.compradores_principais;
+            }
+        }
+        const distKm = planoComCultura?.escoamento?.distancia_media_km || canal.distancia_media_entrega_km;
+        return [
+            `Pra vender *${etapaAlvo.nome}* aí perto de *${cidadeNome}* (média de ~${distKm} km):`,
+            `• *Onde entregar:* ${ondeVender}`,
+            `• *Corredor logístico:* ${canal.corredor_rodoviario}.`,
+            `Se quiser, já te passo também *quanto gasta por hectare* ou *como cuidar passo a passo*.`
+        ].join('\n\n');
     }
 
     if (modo === 'manejo') {

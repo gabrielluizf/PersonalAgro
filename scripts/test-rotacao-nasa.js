@@ -438,11 +438,15 @@ async function runTests() {
     assert.match(baloes[1], /quer saber o custo ou algo do tipo/i);
     assert.match(baloes[1], /forma profissional/i);
 
-    // Se o LLM ainda devolver o relatório formal por conta própria, substitui pela versão natural
+    // Se o LLM ainda devolver o relatório formal por conta própria ou tentar emendar o convite no mesmo balão, garante 2 balões corretos
     const formalLlm = '*PLANO DE ROTAÇÃO — Rio Verde - GO* (Base NASA)\n• *#1 Recomendado (93/100):* Braquiária (18 t/ha)';
     const saidaConvertidaParaNatural = resolverSaidaRotacao(formalLlm, execNatural.texto, true, { registro: 'neutro_direto' });
     assert.doesNotMatch(saidaConvertidaParaNatural, /PLANO DE ROTAÇÃO/);
     assert.match(saidaConvertidaParaNatural, /forma profissional/i);
+
+    const naturalSemMarcador = 'Em Rio Verde não compensa repetir soja agora (47% de umidade e 105 mm). Melhor ir de Braquiária. Quer saber o custo ou algo do tipo?';
+    const saidaDivididaEm2Baloes = resolverSaidaRotacao(naturalSemMarcador, execNatural.texto, true, { registro: 'neutro_direto' });
+    assert.equal(splitMessage(saidaDivididaEm2Baloes).length, 2, 'Deve forçar separação em 2 balões mesmo se o LLM escrever convite inline');
 
     // Mensagem agregada: custo, como cuidar do plantio diferente, melhor janela + contato contínuo e forma profissional
     const histConviteProf = [
@@ -518,6 +522,32 @@ async function runTests() {
     assert.equal(reqCustoAposManejo?.modo, 'custo');
     assert.equal(reqCustoAposManejo?.culturaAlvo, 'braquiaria');
     assert.equal(reqCustoAposManejo?.culturaAnterior, 'soja');
+
+    // Cálculo de área (hectares/alqueires goianos), giro coloquial ("como que cuida") e escoamento no meio do fluxo
+    const histAposCusto = [
+        ...histAposManejo,
+        { role: 'user', content: 'e o custo?' },
+        { role: 'assistant', content: formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'custo', 'braquiaria') }
+    ];
+    const reqAreaHa = interpretarMensagemRotacao('tenho 10 hectares aqui, quanto da no total?', null, 'indefinido', histAposCusto);
+    assert.equal(reqAreaHa?.modo, 'calculo_area');
+    assert.equal(reqAreaHa?.culturaAlvo, 'braquiaria');
+    assert.deepEqual(reqAreaHa?.opcoes, { areaQuantidade: 10, areaUnidade: 'hectares' });
+    const textoAreaAlqueire = formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'calculo_area', 'braquiaria', { areaQuantidade: 5, areaUnidade: 'alqueires' });
+    assert.match(textoAreaAlqueire, /24,2 hectares/);
+    assert.match(textoAreaAlqueire, /R\$/);
+
+    const reqGerjelimColoquial = interpretarMensagemRotacao('e se eu quiser plantar gerjelim no lugar, como que cuida?', null, 'indefinido', histAposCusto);
+    assert.equal(reqGerjelimColoquial?.modo, 'manejo');
+    assert.equal(reqGerjelimColoquial?.culturaAlvo, 'gergelim');
+    assert.equal(reqGerjelimColoquial?.culturaAnterior, 'soja');
+
+    const reqEscoamento = interpretarMensagemRotacao('e pra quem que eu vendo esse gergelim depois?', null, 'indefinido', histAposCusto);
+    assert.equal(reqEscoamento?.modo, 'escoamento');
+    assert.equal(reqEscoamento?.culturaAlvo, 'gergelim');
+    const textoEscoamento = formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'escoamento', 'gergelim');
+    assert.match(textoEscoamento, /Pra vender \*Gergelim\*/);
+    assert.match(textoEscoamento, /Rio Verde/);
 
     // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
     const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);

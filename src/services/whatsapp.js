@@ -707,12 +707,20 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                             planoEscolhido: r.ranking?.[0]?.titulo
                         });
                     } catch {}
-                    if (rotacaoIntent.modo === 'custo' || rotacaoIntent.modo === 'manejo') {
-                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo);
+                    if (
+                        rotacaoIntent.modo === 'custo'
+                        || rotacaoIntent.modo === 'manejo'
+                        || rotacaoIntent.modo === 'calculo_area'
+                        || rotacaoIntent.modo === 'escoamento'
+                    ) {
+                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo, rotacaoIntent.opcoes);
                     } else if (rotacaoIntent.modo === 'janela_contato') {
                         try { await setProactiveOptin(whatsappNumber, true); } catch {}
                         try {
-                            const primeiraCultura = r.ranking?.[0]?.etapas?.[0]?.nome || 'novo plantio';
+                            const primeiraCultura = r.ranking?.[0]?.etapas_detalhadas?.[0]?.cultura
+                                || r.ranking?.[0]?.etapas?.[0]?.nome
+                                || r.ranking?.[0]?.titulo?.split('→')?.[0]?.trim()
+                                || 'novo plantio';
                             const cidadeLabel = r.contexto?.municipio || rotacaoIntent.cidade;
                             criarLembrete(undefined, {
                                 numero: whatsappNumber,
