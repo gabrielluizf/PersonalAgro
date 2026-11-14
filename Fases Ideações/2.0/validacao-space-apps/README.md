@@ -12,6 +12,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 6. [05 — Proposta do Pitch & Consolidação das Ideias](05-PROPOSTA-DO-PITCH-E-CONSOLIDACAO-DE-IDEIAS.md) — visão executiva de todos os pilares implementados (NASA, Rotação, Escoamento, Adaptação de Fala e Guardrails), estrutura dos 6 slides e Q&A dos jurados.
 7. [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md) — abertura com storytelling (*preço do tomate + Seu José no Cerrado goiano*), Canvas estruturado (dor, problema, solução democratizada, como funciona e receita B2B contextual) e falas de 3 minutos.
 8. [07 — Guia de Slides, Prints Passo a Passo e QR Code (Pitch Day)](07-GUIA-SLIDES-PRINTS-E-QRCODE-PITCH.md) — onde posicionar cada print e o QR Code do WhatsApp nos 6 slides, roteiro de 4 mensagens para prints perfeitos e rota ao vivo `/testar`.
+9. [08 — Roteiro Secundário (Estilo VC) & Prompt para o Gamma](08-ROTEIRO-SECUNDARIO-E-PROMPT-GAMMA.md) — versão alternativa do roteiro de fala + prompt de 8 slides salvo para o Gamma.app (com revisão de pontos de atenção, sem alterar os roteiros anteriores).
 
 ## Atalhos Relacionados no Repositório
 
