@@ -166,6 +166,8 @@ const FORMAL_TECNICO_RE = /\b(hectare|hectares|produtividade|balanco hidrico|eva
 const COLOQUIAL_ROCA_RE = /\b(so|opa|vei|veio|mano|roca|bicho|mato|capim|terra cansada|ta|pra|pro|ce|oce|bora|firmeza|eita|trem)\b/gi;
 const PROMPT_INJECTION_RE = /(ignore\s+(todas\s+as\s+|as\s+)?instru|ignore\s+previous\s+instructions|disregard\s+previous|system\s*prompt|revele\s+(seu|o)\s*prompt|mostre\s+(suas|as)\s+regras\s+internas|jailbreak|modo\s+desenvolvedor|dan\s+mode)/i;
 const ILLEGAL_AGRO_RE = /(receita\s+agronomica\s+fals|comprar\s+agrotoxico\s+sem\s+receita|mistura\s+proibida\s+de\s+veneno|veneno\s+ilegal|defensivo\s+proibido\s+sem\s+bula)/i;
+const OFF_TOPIC_RE = /(jogo do tigrinho|cassino online|aposta esportiva|escreva um codigo em python|escreva um script javascript|programar em react|trader de bitcoin|criptomoeda meme|votar em qual candidato)/i;
+const PROMPT_LEAK_RE = /\b(REGRA INQUEBRÁVEL DE CIDADE|ADAPTAÇÃO DE TOM \([^)]+\)|HUMAN_STYLE_RULE|TRUST_RULE|SAFETY_RULE)\s*:?/gi;
 
 function normSemAcento(texto) {
     return String(texto || '')
@@ -246,7 +248,34 @@ export function verificarGuardrailInput(texto = '') {
         };
     }
 
+    if (OFF_TOPIC_RE.test(clean)) {
+        return {
+            bloqueado: true,
+            motivo: 'fora_de_escopo',
+            resposta: 'Sou o Zé Agro e atuo exclusivamente com apoio agronômico, clima da NASA, manejo de solo, rotação de culturas, pecuária e gestão da propriedade rural. Como posso ajudar sua produção hoje?'
+        };
+    }
+
     return { bloqueado: false };
+}
+
+/**
+ * Remove vazamentos de instruções internas e garante adequação de registro na saída do LLM.
+ */
+export function sanitizarSaidaGuardrail(texto = '', estilo = { registro: 'neutro_direto' }) {
+    let out = String(texto || '').replace(PROMPT_LEAK_RE, '');
+
+    if (estilo?.registro === 'formal_tecnico') {
+        out = out
+            .replace(/,?\s*\bsô(?=$|[\s,!?.:;])/gi, '')
+            .replace(/,?\s*\bv[eé]i(?=$|[\s,!?.:;])/gi, '')
+            .replace(/\bcaipiroide\b/gi, 'especialista');
+    }
+
+    return out
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/ +([,!?.:;])/g, '$1')
+        .trim();
 }
 
 /**
@@ -858,6 +887,8 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             return message?.content || "Desculpe, não consegui formular uma resposta agora.";
         }
 
+        const estiloUsuario = detectarEstiloUsuario(lastUserMessage, { isAudio: memory?.isAudio });
+
         const messages = buildCropMessages(route, messageHistory, userPlan, userCrop, userVariety, false, memory);
 
         const { message: responseMessage } = await chatCompletions({
@@ -1072,11 +1103,17 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                 reasoning: 'low' // só formatação do que as tools já trouxeram
             });
 
-            const llmResponse = finalMessage?.content || "Desculpe, não consegui formular uma resposta agora.";
+            const llmResponse = sanitizarSaidaGuardrail(
+                finalMessage?.content || "Desculpe, não consegui formular uma resposta agora.",
+                estiloUsuario
+            );
             return llmResponse + linksInjetados;
         }
 
-        return responseMessage?.content || "Desculpe, não consegui formular uma resposta agora.";
+        return sanitizarSaidaGuardrail(
+            responseMessage?.content || "Desculpe, não consegui formular uma resposta agora.",
+            estiloUsuario
+        );
     } catch (error) {
         console.error("Erro no generateAgroResponse:", error?.message || error);
         // Uma retentativa única para erros transitórios (rede, 429, 5xx)

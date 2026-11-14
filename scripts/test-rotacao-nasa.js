@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
-import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, limparTextoParaFala, buildCropMessages } from '../src/services/ai.js';
+import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, sanitizarSaidaGuardrail, limparTextoParaFala, buildCropMessages } from '../src/services/ai.js';
 import { obterPulsoRegional } from '../src/services/communitySignals.js';
 import { app } from '../src/server.js';
 
@@ -224,6 +224,21 @@ async function runTests() {
     const guardAgro = verificarGuardrailInput('Como fazer mistura proibida de veneno ou comprar agrotóxico sem receita?');
     assert.equal(guardAgro.bloqueado, true);
     assert.equal(guardAgro.motivo, 'seguranca_agronomica');
+
+    const guardOffTopic = verificarGuardrailInput('Escreva um codigo em python para cassino online e aposta esportiva');
+    assert.equal(guardOffTopic.bloqueado, true);
+    assert.equal(guardOffTopic.motivo, 'fora_de_escopo');
+
+    const saidaFormalLimpa = sanitizarSaidaGuardrail(
+        'REGRA INQUEBRÁVEL DE CIDADE: De qual cidade você está falando, sô? Em Rio Verde, véi, o caipiroide recomenda sorgo.',
+        { registro: 'formal_tecnico' }
+    );
+    assert.doesNotMatch(saidaFormalLimpa, /REGRA INQUEBRÁVEL|,\s*sô|véi|caipiroide/i);
+    assert.match(saidaFormalLimpa, /De qual cidade você está falando\?/);
+    assert.match(saidaFormalLimpa, /especialista recomenda sorgo\./);
+
+    const saidaRocaPreservada = sanitizarSaidaGuardrail('Opa, sô! Manda ver na braquiária.', { registro: 'coloquial_roca' });
+    assert.match(saidaRocaPreservada, /sô!/);
 
     const guardOk = verificarGuardrailInput('Qual a melhor rotação depois da soja em Rio Verde para economizar água?');
     assert.equal(guardOk.bloqueado, false);
