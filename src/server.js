@@ -1,13 +1,23 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
 import express from 'express';
 import QRCode from 'qrcode';
 import { getCurrentQR } from './services/whatsapp.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from './services/rotation.js';
+import { registrarSinalAnonimo } from './services/communitySignals.js';
 
-const app = express();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.resolve(__dirname, 'public');
+
+export const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Parser de query simples (querystring nativo): remove o `qs` da rota de
 // ataque — só precisamos de ?token=xxx, sem parsing de bracket-keys.
 app.set('query parser', 'simple');
+app.use(express.json({ limit: '64kb' }));
+app.use(express.static(PUBLIC_DIR));
 
 // Rate limit em memória só para a rota sensível /qr (anti brute-force no token).
 // Sem dependências: janela deslizante de 10 tentativas/min por IP.
@@ -28,6 +38,42 @@ function qrRateLimit(req, res, next) {
 
 app.get('/ping', (req, res) => {
     res.status(200).send('pong');
+});
+
+app.get('/rotacao', (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'rotacao.html'));
+});
+
+app.get('/api/rotacao/cidades', (req, res) => {
+    try {
+        res.json({ ok: true, cidades: listarMunicipiosGoias() });
+    } catch (err) {
+        console.error('Erro ao listar municípios:', err);
+        res.status(500).json({ ok: false, erro: 'Erro ao carregar municípios.' });
+    }
+});
+
+app.post('/api/rotacao/simular', async (req, res) => {
+    try {
+        const payload = req.body || {};
+        const resultado = await avaliarRotacaoNasa(payload);
+        const pulsoAtualizado = payload.registrar === false
+            ? resultado.pulso_regional
+            : registrarSinalAnonimo({
+                municipioKey: resultado.contexto.municipio_key,
+                culturaAnterior: resultado.contexto.cultura_anterior,
+                prioridade: resultado.contexto.prioridade,
+                planoEscolhido: resultado.ranking?.[0]?.titulo
+            });
+        res.json({
+            ...resultado,
+            pulso_regional: pulsoAtualizado,
+            whatsapp_texto: formatarRotacaoWhatsApp(resultado)
+        });
+    } catch (err) {
+        console.error('Erro ao simular rotação:', err);
+        res.status(500).json({ ok: false, erro: 'Não foi possível calcular o plano agora.' });
+    }
 });
 
 // Página com o QR Code do WhatsApp em imagem real (auto-atualiza a cada 40s).

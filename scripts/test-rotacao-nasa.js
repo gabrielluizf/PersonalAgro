@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
+import { obterPulsoRegional } from '../src/services/communitySignals.js';
+import { app } from '../src/server.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+async function runTests() {
+    // 1. Verifica baseline real NASA POWER + Open-Meteo gerado em src/data/
+    const jsonPath = path.join(ROOT, 'src/data/nasa_goias_baseline.json');
+    const csvPath = path.join(ROOT, 'src/data/nasa_goias_baseline.csv');
+    assert.ok(fs.existsSync(jsonPath), 'nasa_goias_baseline.json deve existir');
+    assert.ok(fs.existsSync(csvPath), 'nasa_goias_baseline.csv deve existir');
+
+    const baseline = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+    const keys = Object.keys(baseline.municipios || {});
+    assert.equal(keys.length, 6, 'Deve conter exatamente 6 polos de Goiás');
+    for (const k of ['rio_verde', 'jatai', 'cristalina', 'itaguaru', 'anapolis', 'goiania']) {
+        const m = baseline.municipios[k];
+        assert.ok(m, `Polo ${k} ausente`);
+        assert.ok(m.gwetroot_atual > 0 && m.gwetroot_atual <= 1, `GWETROOT inválido em ${k}`);
+        assert.ok(m.chuva_prevista_14d_mm >= 0, `Previsão 14d inválida em ${k}`);
+    }
+
+    // 2. Verifica listagem enriquecida de municípios e pulso regional sem PII
+    const cidades = listarMunicipiosGoias();
+    assert.equal(cidades.length, 6);
+    assert.ok(cidades[0].caixa_agua_solo_pct > 0);
+    const pulso = obterPulsoRegional('rio_verde');
+    assert.equal(pulso.whatsapp_number, undefined);
+    assert.ok(pulso.alerta_fitossanitario.length > 10);
+
+    // 3. Cenário A: Soja -> foco Água em terra arenosa de Rio Verde
+    const resAgua = await avaliarRotacaoNasa({
+        cidade: 'Rio Verde',
+        cultura_anterior: 'soja',
+        tipo_solo: 'arenoso_seco',
+        prioridade: 'agua'
+    });
+    assert.equal(resAgua.ok, true);
+    assert.equal(resAgua.ranking.length, 3);
+    assert.equal(resAgua.ranking[0].posicao, 1);
+    assert.notEqual(
+        resAgua.ranking[0].etapas_detalhadas[0].familia,
+        'leguminosa',
+        'Top #1 após soja deve quebrar a família botânica das leguminosas'
+    );
+    assert.ok(
+        resAgua.ranking[0].score_resiliencia > resAgua.risco_monocultura.score_resiliencia,
+        'Rotação #1 deve superar score da monocultura'
+    );
+
+    // 4. Cenário B: Milho em terra cansada de Itaguaru -> foco Solo
+    const resSolo = await avaliarRotacaoNasa({
+        cidade: 'Itaguaru',
+        cultura_anterior: 'milho',
+        tipo_solo: 'degradado_compactado',
+        prioridade: 'solo'
+    });
+    assert.equal(resSolo.ok, true);
+    assert.notEqual(
+        resSolo.ranking[0].etapas_detalhadas[0].familia,
+        'graminea',
+        'Top #1 após milho deve quebrar a família das gramíneas'
+    );
+    assert.ok(resSolo.ranking[0].palhada_t_ha >= 8);
+
+    // 5. Cenário C: Tomate em Anápolis -> foco Pragas
+    const resPragas = await avaliarRotacaoNasa({
+        cidade: 'Anápolis',
+        cultura_anterior: 'tomate',
+        prioridade: 'pragas'
+    });
+    assert.notEqual(resPragas.ranking[0].etapas_detalhadas[0].familia, 'solanacea');
+
+    // 6. Formatação WhatsApp
+    const zapTexto = formatarRotacaoWhatsApp(resAgua);
+    assert.match(zapTexto, /Rio Verde/);
+    assert.match(zapTexto, /#1 Recomendado/);
+    assert.match(zapTexto, /Caixa d'água na raiz/);
+
+    // 7. Testes HTTP na API Express (restaurando community_signals.json ao final)
+    const signalsPath = path.join(ROOT, 'src/data/community_signals.json');
+    const signalsSnapshot = fs.readFileSync(signalsPath, 'utf-8');
+
+    const server = await new Promise((resolve) => {
+        const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+        const { port } = server.address();
+        const baseUrl = `http://127.0.0.1:${port}`;
+
+        const pingRes = await fetch(`${baseUrl}/ping`);
+        assert.equal(pingRes.status, 200);
+        assert.equal(await pingRes.text(), 'pong');
+
+        const htmlRes = await fetch(`${baseUrl}/rotacao`);
+        assert.equal(htmlRes.status, 200);
+        const html = await htmlRes.text();
+        assert.match(html, /Planejador de Rotação/);
+        assert.doesNotMatch(html, /k-anonimato|sanitizad|fallback CSV/i);
+
+        const cidadesRes = await fetch(`${baseUrl}/api/rotacao/cidades`);
+        assert.equal(cidadesRes.status, 200);
+        const cidadesJson = await cidadesRes.json();
+        assert.equal(cidadesJson.ok, true);
+        assert.equal(cidadesJson.cidades.length, 6);
+
+        const antes = cidadesJson.cidades.find((c) => c.municipio_key === 'rio_verde').pulso_regional.total_relatos_regiao;
+
+        const simNoReg = await fetch(`${baseUrl}/api/rotacao/simular`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cidade: 'rio_verde', cultura_anterior: 'soja', prioridade: 'agua', registrar: false })
+        });
+        assert.equal(simNoReg.status, 200);
+        const simNoRegJson = await simNoReg.json();
+        assert.equal(simNoRegJson.pulso_regional.total_relatos_regiao, antes);
+
+        const simReg = await fetch(`${baseUrl}/api/rotacao/simular`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cidade: 'rio_verde', cultura_anterior: 'soja', prioridade: 'agua' })
+        });
+        assert.equal(simReg.status, 200);
+        const simRegJson = await simReg.json();
+        assert.equal(simRegJson.ok, true);
+        assert.equal(simRegJson.ranking.length, 3);
+        assert.match(simRegJson.whatsapp_texto, /#1 Recomendado/);
+        assert.equal(simRegJson.pulso_regional.total_relatos_regiao, antes + 1);
+    } finally {
+        server.close();
+        fs.writeFileSync(signalsPath, signalsSnapshot, 'utf-8');
+    }
+
+    console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp e API HTTP passaram!');
+}
+
+runTests().catch((err) => {
+    console.error('❌ Falha nos testes de rotação NASA:', err);
+    process.exit(1);
+});

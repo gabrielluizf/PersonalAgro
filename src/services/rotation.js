@@ -1,0 +1,644 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { normalizarMunicipioKey, obterPulsoRegional } from './communitySignals.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BASELINE_PATH = path.resolve(__dirname, '../data/nasa_goias_baseline.json');
+
+export const SOLOS_CERRADO = {
+    argiloso_fertil: {
+        key: 'argiloso_fertil',
+        nome: 'Terra Argilosa Boa (Latossolo)',
+        cad_mm_cm: 1.4,
+        retencao_label: 'Alta retenção de água',
+        fator_agua: 1.0,
+        fator_compactacao: 0.75,
+        resumo: 'Segura bem a umidade na raiz, mas compacta fácil se repetir a mesma raiz.'
+    },
+    medio_cerrado: {
+        key: 'medio_cerrado',
+        nome: 'Terra Mista de Cerrado',
+        cad_mm_cm: 1.0,
+        retencao_label: 'Retenção média de água',
+        fator_agua: 0.85,
+        fator_compactacao: 0.65,
+        resumo: 'Equilibrada para grãos, mas perde umidade rápido sem cobertura de palhada.'
+    },
+    arenoso_seco: {
+        key: 'arenoso_seco',
+        nome: 'Terra Arenosa (Seca Rápido)',
+        cad_mm_cm: 0.6,
+        retencao_label: 'Baixa retenção de água',
+        fator_agua: 0.65,
+        fator_compactacao: 0.35,
+        resumo: 'Esquenta e seca rápido nos veranicos; exige raiz profunda e palhada contínua.'
+    },
+    degradado_compactado: {
+        key: 'degradado_compactado',
+        nome: 'Terra Cansada / Sem Palhada',
+        cad_mm_cm: 0.75,
+        retencao_label: 'Baixa infiltração no solo',
+        fator_agua: 0.68,
+        fator_compactacao: 0.95,
+        resumo: 'Pouca matéria orgânica e camada dura; precisa de descompactação biológica e nitrogênio.'
+    }
+};
+
+export const CULTURAS_CERRADO = {
+    soja: {
+        key: 'soja',
+        nome: 'Soja',
+        familia: 'leguminosa',
+        papel: 'Comercial (proteína / renda)',
+        ciclo_dias: 115,
+        demanda_agua_mm: 550,
+        tolerancia_seca: 3,
+        tolerancia_calor: 3,
+        fixa_nitrogenio_kg_ha: 90,
+        aporte_palhada_t_ha: 2.5,
+        profundidade_raiz_cm: 45,
+        retorno_economico: 5,
+        quebra_nematoides: false,
+        pragas_comuns: ['Ferrugem-asiática', 'Percevejo-marrom', 'Nematoides']
+    },
+    milho: {
+        key: 'milho',
+        nome: 'Milho',
+        familia: 'graminea',
+        papel: 'Comercial + boa palhada',
+        ciclo_dias: 125,
+        demanda_agua_mm: 580,
+        tolerancia_seca: 3,
+        tolerancia_calor: 3,
+        fixa_nitrogenio_kg_ha: -45,
+        aporte_palhada_t_ha: 6.5,
+        profundidade_raiz_cm: 75,
+        retorno_economico: 4,
+        quebra_nematoides: false,
+        pragas_comuns: ['Cigarrinha-do-milho', 'Lagarta-do-cartucho']
+    },
+    feijao: {
+        key: 'feijao',
+        nome: 'Feijão',
+        familia: 'leguminosa',
+        papel: 'Comercial ciclo curto',
+        ciclo_dias: 85,
+        demanda_agua_mm: 360,
+        tolerancia_seca: 3,
+        tolerancia_calor: 2,
+        fixa_nitrogenio_kg_ha: 45,
+        aporte_palhada_t_ha: 2.0,
+        profundidade_raiz_cm: 35,
+        retorno_economico: 4,
+        quebra_nematoides: false,
+        pragas_comuns: ['Mosca-branca', 'Mofo-branco', 'Antracnose']
+    },
+    sorgo: {
+        key: 'sorgo',
+        nome: 'Sorgo Granífero',
+        familia: 'graminea',
+        papel: 'Comercial rústico anti-seca',
+        ciclo_dias: 105,
+        demanda_agua_mm: 380,
+        tolerancia_seca: 5,
+        tolerancia_calor: 5,
+        fixa_nitrogenio_kg_ha: -25,
+        aporte_palhada_t_ha: 7.5,
+        profundidade_raiz_cm: 110,
+        retorno_economico: 3,
+        quebra_nematoides: true,
+        pragas_comuns: ['Pulgão-do-sorgo']
+    },
+    mandioca: {
+        key: 'mandioca',
+        nome: 'Mandioca',
+        familia: 'euforbiacea',
+        papel: 'Comercial rústica / segurança alimentar',
+        ciclo_dias: 300,
+        demanda_agua_mm: 520,
+        tolerancia_seca: 5,
+        tolerancia_calor: 5,
+        fixa_nitrogenio_kg_ha: -30,
+        aporte_palhada_t_ha: 4.0,
+        profundidade_raiz_cm: 90,
+        retorno_economico: 4,
+        quebra_nematoides: true,
+        pragas_comuns: ['Mandarová', 'Ácaro-verde']
+    },
+    tomate: {
+        key: 'tomate',
+        nome: 'Tomate',
+        familia: 'solanacea',
+        papel: 'Hortaliça de alto valor',
+        ciclo_dias: 110,
+        demanda_agua_mm: 500,
+        tolerancia_seca: 1,
+        tolerancia_calor: 2,
+        fixa_nitrogenio_kg_ha: -50,
+        aporte_palhada_t_ha: 1.5,
+        profundidade_raiz_cm: 40,
+        retorno_economico: 5,
+        quebra_nematoides: false,
+        pragas_comuns: ['Traça-do-tomateiro', 'Mosca-branca', 'Requeima']
+    },
+    pasto_fraco: {
+        key: 'pasto_fraco',
+        nome: 'Pasto Fraco / Degradado',
+        familia: 'graminea',
+        papel: 'Área em reforma',
+        ciclo_dias: 180,
+        demanda_agua_mm: 400,
+        tolerancia_seca: 3,
+        tolerancia_calor: 4,
+        fixa_nitrogenio_kg_ha: -20,
+        aporte_palhada_t_ha: 2.0,
+        profundidade_raiz_cm: 50,
+        retorno_economico: 2,
+        quebra_nematoides: false,
+        pragas_comuns: ['Cigarrinha-das-pastagens', 'Compactação superficial']
+    },
+    braquiaria: {
+        key: 'braquiaria',
+        nome: 'Braquiária (Cobertura / Palhada)',
+        familia: 'graminea',
+        papel: 'Cobertura e descompactação',
+        ciclo_dias: 90,
+        demanda_agua_mm: 300,
+        tolerancia_seca: 5,
+        tolerancia_calor: 5,
+        fixa_nitrogenio_kg_ha: 0,
+        aporte_palhada_t_ha: 9.0,
+        profundidade_raiz_cm: 160,
+        retorno_economico: 2,
+        quebra_nematoides: true,
+        pragas_comuns: ['Baixo risco em rotação curta']
+    },
+    crotalaria: {
+        key: 'crotalaria',
+        nome: 'Crotalária (Adubo Verde)',
+        familia: 'leguminosa',
+        papel: 'Fixação de nitrogênio e controle de nematoides',
+        ciclo_dias: 75,
+        demanda_agua_mm: 280,
+        tolerancia_seca: 4,
+        tolerancia_calor: 5,
+        fixa_nitrogenio_kg_ha: 110,
+        aporte_palhada_t_ha: 5.5,
+        profundidade_raiz_cm: 130,
+        retorno_economico: 2,
+        quebra_nematoides: true,
+        pragas_comuns: ['Supressora de nematoides de solo']
+    },
+    girassol: {
+        key: 'girassol',
+        nome: 'Girassol',
+        familia: 'asteracea',
+        papel: 'Ciclagem de nutrientes e quebra de família',
+        ciclo_dias: 100,
+        demanda_agua_mm: 380,
+        tolerancia_seca: 4,
+        tolerancia_calor: 4,
+        fixa_nitrogenio_kg_ha: -20,
+        aporte_palhada_t_ha: 4.5,
+        profundidade_raiz_cm: 140,
+        retorno_economico: 3,
+        quebra_nematoides: false,
+        pragas_comuns: ['Mancha-de-alternária']
+    },
+    gergelim: {
+        key: 'gergelim',
+        nome: 'Gergelim',
+        familia: 'pedaliacea',
+        papel: 'Comercial muito tolerante à seca e calor',
+        ciclo_dias: 95,
+        demanda_agua_mm: 310,
+        tolerancia_seca: 5,
+        tolerancia_calor: 5,
+        fixa_nitrogenio_kg_ha: -15,
+        aporte_palhada_t_ha: 3.0,
+        profundidade_raiz_cm: 100,
+        retorno_economico: 4,
+        quebra_nematoides: true,
+        pragas_comuns: ['Baixa incidência de pragas no Cerrado']
+    }
+};
+
+// Sequências validadas pela pesquisa agronômica do Cerrado (Embrapa / Plantio Direto)
+const PLANOS_CANDIDATOS = [
+    {
+        id: 'soja_sorgo_crotalaria',
+        titulo: 'Sorgo Granífero → Crotalária → Soja',
+        etapas: ['sorgo', 'crotalaria', 'soja'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Cobertura)', '3ª Etapa (Próxima Safra)'],
+        foco: 'Segura umidade em clima quente, produz muita palhada e limpa nematoides antes da soja.'
+    },
+    {
+        id: 'milho_braquiaria_soja',
+        titulo: 'Milho → Braquiária (Cobertura) → Soja',
+        etapas: ['milho', 'braquiaria', 'soja'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Cobertura Viva)', '3ª Etapa (Próxima Safra)'],
+        foco: 'Cria tapete espesso de palhada com raízes profundas que reduzem a evaporação do solo.'
+    },
+    {
+        id: 'feijao_sorgo_mandioca',
+        titulo: 'Feijão Curto → Sorgo Granífero → Braquiária',
+        etapas: ['feijao', 'sorgo', 'braquiaria'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Sucessão)', '3ª Etapa (Proteção)'],
+        foco: 'Entrada rápida de caixa com ciclo curto de feijão seguida de palhada rústica de sorgo e braquiária.'
+    },
+    {
+        id: 'gergelim_braquiaria_feijao',
+        titulo: 'Gergelim → Braquiária → Feijão',
+        etapas: ['gergelim', 'braquiaria', 'feijao'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Cobertura)', '3ª Etapa (Próxima Safra)'],
+        foco: 'Alternativa rentável para pouca chuva e calor forte, quebrando pragas de soja, milho e tomate.'
+    },
+    {
+        id: 'crotalaria_mandioca_feijao',
+        titulo: 'Crotalária (Adubo Verde) → Mandioca → Feijão',
+        etapas: ['crotalaria', 'mandioca', 'feijao'],
+        rotulos: ['1ª Etapa (Recuperação)', '2ª Etapa (Safra Principal)', '3ª Etapa (Sucessão)'],
+        foco: 'Reconstrói terra cansada com nitrogênio natural antes de plantar cultura rústica de longa duração.'
+    },
+    {
+        id: 'sorgo_feijao_girassol',
+        titulo: 'Sorgo Granífero → Feijão → Girassol',
+        etapas: ['sorgo', 'feijao', 'girassol'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Sucessão)', '3ª Etapa (Diversificação)'],
+        foco: 'Alterna três famílias botânicas distintas, puxa água em camadas fundas e corta doenças de solo.'
+    },
+    {
+        id: 'braquiaria_soja_milho',
+        titulo: 'Braquiária (Palhada) → Soja → Milho',
+        etapas: ['braquiaria', 'soja', 'milho'],
+        rotulos: ['1ª Etapa (Proteção)', '2ª Etapa (Safra Principal)', '3ª Etapa (Safrinha)'],
+        foco: 'Ideal para terra compactada ou com calor extremo: primeiro cobre e abre canais no solo, depois colhe alto.'
+    },
+    {
+        id: 'crotalaria_milho_soja',
+        titulo: 'Crotalária → Milho → Soja',
+        etapas: ['crotalaria', 'milho', 'soja'],
+        rotulos: ['1ª Etapa (Adubação Verde)', '2ª Etapa (Safra)', '3ª Etapa (Próxima Safra)'],
+        foco: 'Injeta até 110 kg/ha de nitrogênio biológico que reduz gasto com adubo químico no milho seguinte.'
+    },
+    {
+        id: 'girassol_crotalaria_feijao',
+        titulo: 'Girassol → Crotalária → Feijão',
+        etapas: ['girassol', 'crotalaria', 'feijao'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Adubo Verde)', '3ª Etapa (Comercial)'],
+        foco: 'Excelente para quebrar ciclos severos de mosca-branca e pragas de hortaliças como tomate.'
+    },
+    {
+        id: 'feijao_crotalaria_milho',
+        titulo: 'Feijão → Crotalária → Milho',
+        etapas: ['feijao', 'crotalaria', 'milho'],
+        rotulos: ['1ª Etapa (Agora)', '2ª Etapa (Cobertura)', '3ª Etapa (Próxima Safra)'],
+        foco: 'Equilibra retorno rápido no feijão com recuperação biológica antes da lavoura de milho.'
+    }
+];
+
+let baselineCache = null;
+
+function carregarBaseline() {
+    if (baselineCache) return baselineCache;
+    const raw = fs.readFileSync(BASELINE_PATH, 'utf-8');
+    baselineCache = JSON.parse(raw);
+    return baselineCache;
+}
+
+/**
+ * Normaliza o nome da cultura informada pelo usuário ou LLM para uma chave do catálogo.
+ */
+export function normalizarCulturaKey(input) {
+    const clean = String(input || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    if (clean.includes('soja')) return 'soja';
+    if (clean.includes('milho') || clean.includes('safrinha')) return 'milho';
+    if (clean.includes('feij')) return 'feijao';
+    if (clean.includes('sorgo')) return 'sorgo';
+    if (clean.includes('mandioca') || clean.includes('macaxeira') || clean.includes('aipim')) return 'mandioca';
+    if (clean.includes('tomate')) return 'tomate';
+    if (clean.includes('pasto') || clean.includes('braqui') || clean.includes('capim') || clean.includes('banana')) {
+        return clean.includes('pasto') || clean.includes('capim') || clean.includes('banana') ? 'pasto_fraco' : 'braquiaria';
+    }
+    if (clean.includes('crotal')) return 'crotalaria';
+    if (clean.includes('girassol')) return 'girassol';
+    if (clean.includes('gergelim')) return 'gergelim';
+    return 'soja';
+}
+
+/**
+ * Normaliza o tipo de solo informado para as 4 classes do Cerrado.
+ */
+export function normalizarSoloKey(input, fallbackKey = 'medio_cerrado') {
+    const clean = String(input || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    if (!clean) return SOLOS_CERRADO[fallbackKey] ? fallbackKey : 'medio_cerrado';
+    if (clean.includes('argil') || clean.includes('vermelho') || clean.includes('boa')) return 'argiloso_fertil';
+    if (clean.includes('aren') || clean.includes('leve') || clean.includes('seco')) return 'arenoso_seco';
+    if (clean.includes('cansad') || clean.includes('degrad') || clean.includes('compact') || clean.includes('frac')) return 'degradado_compactado';
+    if (clean.includes('mist') || clean.includes('medi') || clean.includes('cerrado')) return 'medio_cerrado';
+    return SOLOS_CERRADO[clean] ? clean : (SOLOS_CERRADO[fallbackKey] ? fallbackKey : 'medio_cerrado');
+}
+
+/**
+ * Normaliza a prioridade principal do produtor.
+ */
+export function normalizarPrioridade(input) {
+    const clean = String(input || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    if (clean.includes('agua') || clean.includes('sec') || clean.includes('chuv')) return 'agua';
+    if (clean.includes('solo') || clean.includes('terra') || clean.includes('adub') || clean.includes('palha')) return 'solo';
+    if (clean.includes('prag') || clean.includes('doen') || clean.includes('cigar') || clean.includes('nemat')) return 'pragas';
+    if (clean.includes('rend') || clean.includes('dinheir') || clean.includes('lucr') || clean.includes('caix')) return 'renda';
+    return 'agua';
+}
+
+function classificarUmidadeRaiz(gwetroot) {
+    const pct = Math.round((gwetroot || 0) * 100);
+    if (pct >= 60) {
+        return { pct, nivel: 'Boa', classe: 'ok', resumo: 'Boa reserva de umidade na zona da raiz.' };
+    }
+    if (pct >= 45) {
+        return { pct, nivel: 'Atenção', classe: 'alerta', resumo: 'Reserva moderada: evapora rápido se o solo ficar descoberto.' };
+    }
+    return { pct, nivel: 'Seca na Raiz', classe: 'critico', resumo: 'Baixa reserva na raiz: priorize espécies rústicas e cobertura morta.' };
+}
+
+function classificarCalor(diasCalor30d, tempMaxMedia) {
+    if (diasCalor30d >= 15 || tempMaxMedia >= 34) {
+        return {
+            nivel: 'Alto',
+            resumo: `${diasCalor30d} dias acima de 34°C nos últimos 30 dias (média ${tempMaxMedia}°C).`
+        };
+    }
+    return {
+        nivel: 'Moderado',
+        resumo: `${diasCalor30d} dias acima de 34°C nos últimos 30 dias (média ${tempMaxMedia}°C).`
+    };
+}
+
+/**
+ * Lista os municípios de Goiás com leitura NASA POWER, previsão 14d e pulso regional.
+ */
+export function listarMunicipiosGoias() {
+    const baseline = carregarBaseline();
+    return Object.values(baseline.municipios).map((m) => {
+        const umidade = classificarUmidadeRaiz(m.gwetroot_atual);
+        const calor = classificarCalor(m.dias_calor_extremo_30d, m.temp_max_media_30d);
+        return {
+            ...m,
+            caixa_agua_solo_pct: umidade.pct,
+            status_umidade: umidade.nivel,
+            classe_umidade: umidade.classe,
+            resumo_umidade: umidade.resumo,
+            status_calor: calor.nivel,
+            resumo_calor: calor.resumo,
+            pulso_regional: obterPulsoRegional(m.municipio_key)
+        };
+    });
+}
+
+function calcularJanelaPlantio(nasa, culturaEtapa1) {
+    const rootPct = Math.round(nasa.gwetroot_atual * 100);
+    const balanco = nasa.balanco_hidrico_14d_mm;
+
+    if (nasa.dias_chuva_forte_14d >= 2 && rootPct >= 55) {
+        return 'Espere passar o pico de chuva forte dos próximos dias para não compactar na semeadura.';
+    }
+    if (balanco >= 30 && rootPct >= 42) {
+        return `Janela favorável nos próximos 14 dias (+${balanco} mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.`;
+    }
+    if (culturaEtapa1.tolerancia_seca >= 4) {
+        return `Umidade da raiz em ${rootPct}% exige cuidado: entre logo após uma chuva firme de pelo menos 20 mm.`;
+    }
+    return `Atenção: com umidade da raiz em ${rootPct}% e calor recente forte, segure o plantio até firmar chuva contínua ou prefira a opção rústica #1.`;
+}
+
+function avaliarMonocultura(anterior, nasa, solo, pulso) {
+    const rootPct = Math.round(nasa.gwetroot_atual * 100);
+    let risco = 55;
+    if (solo.key === 'degradado_compactado' || solo.key === 'arenoso_seco') risco += 15;
+    if (rootPct < 50) risco += 12;
+    if (nasa.dias_calor_extremo_30d >= 15 && anterior.tolerancia_calor <= 3) risco += 10;
+    risco = Math.min(96, risco);
+
+    const perdaAguaEstimada = solo.key === 'arenoso_seco' || anterior.aporte_palhada_t_ha < 3.5 ? '-22%' : '-12%';
+
+    return {
+        cultura: anterior.nome,
+        score_resiliencia: Math.max(12, 100 - risco),
+        nivel_risco: risco >= 75 ? 'Risco Alto' : 'Risco Moderado-Alto',
+        perda_agua_estimada: perdaAguaEstimada,
+        pragas_em_risco: anterior.pragas_comuns.slice(0, 2),
+        motivos: [
+            `Mantém as mesmas raízes na mesma profundidade, favorecendo ${anterior.pragas_comuns.slice(0, 2).join(' e ')}.`,
+            `Com ${nasa.dias_calor_extremo_30d} dias de calor forte e raiz em ${rootPct}%, solo sem alternância perde até ${perdaAguaEstimada.replace('-', '')} de umidade útil.`,
+            pulso.alerta_fitossanitario
+        ]
+    };
+}
+
+function pontuarPlano(plano, contexto) {
+    const { anterior, nasa, solo, prioridade, pulso } = contexto;
+    const [e1, e2, e3] = plano.etapas.map((k) => CULTURAS_CERRADO[k]);
+
+    const quebraImediata = e1.familia !== anterior.familia;
+    const quebraInterna = e1.familia !== e2.familia && e2.familia !== e3.familia;
+    const palhadaTotal = Math.round((e1.aporte_palhada_t_ha + e2.aporte_palhada_t_ha + e3.aporte_palhada_t_ha) * 10) / 10;
+    const balancoN = e1.fixa_nitrogenio_kg_ha + e2.fixa_nitrogenio_kg_ha + e3.fixa_nitrogenio_kg_ha;
+    const raizMax = Math.max(e1.profundidade_raiz_cm, e2.profundidade_raiz_cm, e3.profundidade_raiz_cm);
+    const temQuebraNematoides = [e1, e2, e3].some((e) => e.quebra_nematoides);
+    const retornoMedio = (e1.retorno_economico + e2.retorno_economico + e3.retorno_economico) / 3;
+
+    let score = 28;
+
+    // 1. Regra fundamental da rotação: não repetir família botânica da cultura anterior
+    score += quebraImediata ? 16 : -26;
+    score += quebraInterna ? 6 : -6;
+    if (e1.key === anterior.key) score -= 22;
+
+    // 2. Cruzamento real com NASA POWER (umidade na raiz e ondas de calor) + tipo de solo
+    const estresseHidrico = nasa.gwetroot_atual < 0.5 || solo.fator_agua < 0.8;
+    if (estresseHidrico) {
+        score += (e1.tolerancia_seca - 3) * 4;
+        if (nasa.dias_calor_extremo_30d >= 15) {
+            score += (e1.tolerancia_calor - 3) * 2;
+        }
+    } else {
+        score += (e1.tolerancia_seca - 2) * 1.5;
+    }
+
+    // 3. Benefício de cobertura e solo
+    score += Math.min(9, palhadaTotal * 0.5);
+    score += balancoN >= 60 ? 6 : balancoN > 0 ? 3 : -2;
+    if (solo.key === 'degradado_compactado' && raizMax >= 120) score += 4;
+
+    // 4. Peso explícito da prioridade escolhida pelo produtor
+    if (prioridade === 'agua') {
+        score += e1.tolerancia_seca * 2.5 + Math.min(6, palhadaTotal * 0.35) - (e1.demanda_agua_mm > 500 ? 6 : 0);
+    } else if (prioridade === 'solo') {
+        score += (balancoN > 0 ? Math.min(8, balancoN / 15) : -3) + Math.min(7, palhadaTotal * 0.4) + (raizMax >= 120 ? 4 : 0);
+    } else if (prioridade === 'renda') {
+        score += retornoMedio * 3 + (e1.retorno_economico >= 4 ? 5 : -2);
+    } else if (prioridade === 'pragas') {
+        score += (quebraImediata ? 8 : -8) + (quebraInterna ? 6 : 0) + (temQuebraNematoides ? 6 : 0);
+    }
+
+    const scoreFinal = Math.max(25, Math.min(97, Math.round(score)));
+    const economiaAguaPct = Math.min(
+        38,
+        Math.max(8, Math.round(palhadaTotal * 1.4 + (e1.tolerancia_seca * 2) - (solo.fator_agua < 0.75 ? 0 : 3)))
+    );
+
+    const motivos = [];
+    if (quebraImediata) {
+        motivos.push(`Quebra imediata de ciclo: sai de ${anterior.familia} (${anterior.nome}) para ${e1.familia} (${e1.nome}).`);
+    } else {
+        motivos.push(`Requer atenção extra no controle de pragas por manter família próxima na entrada.`);
+    }
+    motivos.push(
+        `Produz ${palhadaTotal} t/ha de palhada somada com raízes até ${raizMax} cm, conservando cerca de +${economiaAguaPct}% de água no solo.`
+    );
+    if (balancoN > 0) {
+        motivos.push(`Saldo natural estimado de +${balancoN} kg/ha de nitrogênio fixado para reduzir adubação química.`);
+    } else if (temQuebraNematoides) {
+        motivos.push(`Ajuda a reduzir nematoides e pressões regionais citadas em ${nasa.nome} (${pulso.culturas_em_alta.slice(0, 2).join(', ')}).`);
+    } else {
+        motivos.push(plano.foco);
+    }
+
+    return {
+        id: plano.id,
+        titulo: plano.titulo,
+        score_resiliencia: scoreFinal,
+        economia_agua_pct: economiaAguaPct,
+        balanco_nitrogenio_kg_ha: balancoN,
+        palhada_t_ha: palhadaTotal,
+        profundidade_raiz_max_cm: raizMax,
+        quebra_ciclo_imediata: quebraImediata,
+        janela_plantio: calcularJanelaPlantio(nasa, e1),
+        etapas_detalhadas: plano.etapas.map((k, idx) => ({
+            ordem: idx + 1,
+            momento: plano.rotulos[idx],
+            cultura: CULTURAS_CERRADO[k].nome,
+            familia: CULTURAS_CERRADO[k].familia,
+            papel: CULTURAS_CERRADO[k].papel,
+            ciclo_dias: CULTURAS_CERRADO[k].ciclo_dias
+        })),
+        por_que_funciona: motivos
+    };
+}
+
+/**
+ * Motor principal de decisão: cruza NASA POWER + Open-Meteo 14d + Solo + Cultura Anterior + Prioridade.
+ */
+export async function avaliarRotacaoNasa({
+    cidade = 'Rio Verde',
+    cultura_anterior = 'soja',
+    tipo_solo = '',
+    prioridade = 'agua'
+} = {}) {
+    const baseline = carregarBaseline();
+    const municipioKey = normalizarMunicipioKey(cidade);
+    const nasa = baseline.municipios[municipioKey] || baseline.municipios.rio_verde;
+    const anteriorKey = normalizarCulturaKey(cultura_anterior);
+    const anterior = CULTURAS_CERRADO[anteriorKey] || CULTURAS_CERRADO.soja;
+    const soloKey = normalizarSoloKey(tipo_solo, nasa.solo_key_padrao);
+    const solo = SOLOS_CERRADO[soloKey] || SOLOS_CERRADO.medio_cerrado;
+    const prioKey = normalizarPrioridade(prioridade);
+    const pulso = obterPulsoRegional(nasa.municipio_key);
+
+    const umidade = classificarUmidadeRaiz(nasa.gwetroot_atual);
+    const calor = classificarCalor(nasa.dias_calor_extremo_30d, nasa.temp_max_media_30d);
+
+    const avaliados = PLANOS_CANDIDATOS
+        .map((plano) => pontuarPlano(plano, { anterior, nasa, solo, prioridade: prioKey, pulso }))
+        .sort((a, b) =>
+            (b.score_resiliencia - a.score_resiliencia) ||
+            (Number(b.quebra_ciclo_imediata) - Number(a.quebra_ciclo_imediata)) ||
+            (b.economia_agua_pct - a.economia_agua_pct)
+        );
+
+    const selos = ['#1 Recomendado', '#2 Alternativa Forte', '#3 Opção Conservadora'];
+    const ranking = avaliados.slice(0, 3).map((item, idx) => ({
+        posicao: idx + 1,
+        selo: selos[idx],
+        ...item
+    }));
+
+    return {
+        ok: true,
+        contexto: {
+            municipio_key: nasa.municipio_key,
+            municipio: `${nasa.nome} - ${nasa.uf}`,
+            microrregiao: nasa.microrregiao,
+            lat: nasa.lat,
+            lon: nasa.lon,
+            cultura_anterior: anterior.nome,
+            familia_anterior: anterior.familia,
+            solo: solo.nome,
+            solo_key: solo.key,
+            solo_resumo: solo.resumo,
+            prioridade: prioKey
+        },
+        leitura_nasa: {
+            data_referencia: nasa.data_referencia_nasa,
+            caixa_agua_raiz_pct: umidade.pct,
+            umidade_superficie_pct: Math.round(nasa.gwettop_atual * 100),
+            status_umidade: umidade.nivel,
+            resumo_umidade: umidade.resumo,
+            chuva_30d_mm: nasa.chuva_30d_mm,
+            temp_max_media_30d: nasa.temp_max_media_30d,
+            dias_calor_extremo_30d: nasa.dias_calor_extremo_30d,
+            status_calor: calor.nivel,
+            resumo_calor: calor.resumo,
+            chuva_prevista_14d_mm: nasa.chuva_prevista_14d_mm,
+            et0_previsto_14d_mm: nasa.et0_previsto_14d_mm,
+            balanco_hidrico_14d_mm: nasa.balanco_hidrico_14d_mm
+        },
+        pulso_regional: pulso,
+        risco_monocultura: avaliarMonocultura(anterior, nasa, solo, pulso),
+        ranking
+    };
+}
+
+/**
+ * Formata a resposta resumida do plano de rotação para uso direto no WhatsApp.
+ */
+export function formatarRotacaoWhatsApp(r) {
+    if (!r?.ok || !r.ranking?.length) {
+        return 'Não consegui montar o plano de rotação agora. Me diga sua cidade e o que colheu por último.';
+    }
+    const top1 = r.ranking[0];
+    const top2 = r.ranking[1];
+    const n = r.leitura_nasa;
+    const c = r.contexto;
+
+    const sinalN = top1.balanco_nitrogenio_kg_ha >= 0 ? `+${top1.balanco_nitrogenio_kg_ha}` : `${top1.balanco_nitrogenio_kg_ha}`;
+
+    return [
+        `🌾 *Plano de Rotação — ${c.municipio}* (Base NASA ${n.data_referencia})`,
+        `💧 Caixa d'água na raiz: *${n.caixa_agua_raiz_pct}% (${n.status_umidade})* | Chuva 30d: ${n.chuva_30d_mm} mm | Prev 14d: ${n.chuva_prevista_14d_mm} mm`,
+        `⚠️ Se repetir *${c.cultura_anterior}* agora: *${r.risco_monocultura.nivel_risco}* (${r.risco_monocultura.motivos[0]})`,
+        ``,
+        `*#1 Recomendado (${top1.score_resiliencia}/100):* ${top1.titulo}`,
+        `• Economia de água estimada: +${top1.economia_agua_pct}% | Palhada: ${top1.palhada_t_ha} t/ha | Nitrogênio: ${sinalN} kg/ha`,
+        `• Quando entrar: ${top1.janela_plantio}`,
+        top2 ? `\n*#2 Alternativa (${top2.score_resiliencia}/100):* ${top2.titulo}` : ''
+    ].filter(Boolean).join('\n');
+}

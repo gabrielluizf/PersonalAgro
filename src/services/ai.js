@@ -9,6 +9,8 @@ import { salvarRegistroCampo, listarRegistros, resumirRegistros, formatarResumo 
 import { calcularSafra, formatarCalculoSafra, relacaoTroca, formatarRelacaoTroca, compararCustoAplicacao, formatarComparacaoAplicacao, criarConta, listarContas, baixarConta, formatarContas } from './finance.js';
 import { criarLembrete, listarLembretes, cancelarLembrete, formatarLembretes } from './reminders.js';
 import { melhorJanela, formatarJanela } from './janela.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp } from './rotation.js';
+import { registrarSinalAnonimo } from './communitySignals.js';
 import { consultarPrecoCeasa } from './market.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getTodayContext } from './moon.js';
@@ -666,6 +668,23 @@ const TOOLS = [
                 required: ['operacao']
             }
         }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'planejar_rotacao_nasa',
+            description: 'Gera um ranking de rotação e sucessão de culturas de 3 etapas cruzando umidade do solo na raiz (NASA POWER), chuva prevista para 14 dias, tipo de solo e prioridade do produtor (agua, solo, renda ou pragas). Use quando o produtor perguntar o que plantar depois da colheita, como fazer rotação de culturas, recuperar terra cansada ou economizar água.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    cidade: { type: 'string', description: 'Município de Goiás (ex: Rio Verde, Jataí, Cristalina, Itaguaru, Anápolis, Goiânia). Se ausente, usa a cidade salva do produtor quando houver.' },
+                    cultura_anterior: { type: 'string', description: 'O que estava plantado por último ou acabou de colher (ex: soja, milho, feijao, mandioca, tomate, pasto_fraco).' },
+                    tipo_solo: { type: 'string', description: 'Opcional: argiloso_fertil, medio_cerrado, arenoso_seco ou degradado_compactado.' },
+                    prioridade: { type: 'string', description: 'Opcional: agua, solo, renda ou pragas. Padrão: agua.' }
+                },
+                required: ['cultura_anterior']
+            }
+        }
     }
 ];
 
@@ -734,7 +753,8 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     consultar_preco_ceasa: 'ceasa', registrar_campo: 'caderno',
                     resumo_campo: 'caderno', calcular_safra: 'safra',
                     relacao_troca: 'safra', comparar_aplicacao: 'safra',
-                    contas: 'contas', lembretes: 'lembretes', melhor_janela: 'janela'
+                    contas: 'contas', lembretes: 'lembretes', melhor_janela: 'janela',
+                    planejar_rotacao_nasa: 'rotacao'
                 };
                 const recursoUsado = RECURSO_DA_TOOL[toolCall.function.name];
                 if (recursoUsado) {
@@ -880,6 +900,27 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                         role: 'tool',
                         tool_call_id: toolCall.id,
                         content: JSON.stringify({ resultado: r, texto: formatarJanela(r) })
+                    });
+                } else if (toolCall.function.name === 'planejar_rotacao_nasa') {
+                    const cidade = args?.cidade || memory?.city || 'Rio Verde';
+                    const r = await avaliarRotacaoNasa({
+                        cidade,
+                        cultura_anterior: args?.cultura_anterior || userCrop || 'soja',
+                        tipo_solo: args?.tipo_solo || '',
+                        prioridade: args?.prioridade || 'agua'
+                    });
+                    try {
+                        registrarSinalAnonimo({
+                            municipioKey: r.contexto?.municipio_key,
+                            culturaAnterior: r.contexto?.cultura_anterior,
+                            prioridade: r.contexto?.prioridade,
+                            planoEscolhido: r.ranking?.[0]?.titulo
+                        });
+                    } catch {}
+                    messages.push({
+                        role: 'tool',
+                        tool_call_id: toolCall.id,
+                        content: JSON.stringify({ resultado: r, texto: formatarRotacaoWhatsApp(r) })
                     });
                 } else {
                     // Tool desconhecida: devolve vazio pra não travar a conversa final

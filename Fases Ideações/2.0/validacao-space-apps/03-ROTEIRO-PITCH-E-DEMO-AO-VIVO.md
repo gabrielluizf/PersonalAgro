@@ -1,0 +1,39 @@
+# 03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo
+
+Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact, Creativity, Validity, Relevance, Presentation*) e à estrutura de evidência prática das mentorias.
+
+---
+
+## 1. Estrutura Cronometrada do Pitch (3 Minutos)
+
+### 0:00 – 0:35 · Gancho & Problema Real
+> *"No Brasil, 80% das propriedades rurais não recebem orientação técnica contínua. Quando o calor aperta e a chuva atrasa no Cerrado, milhões de pequenos e médios produtores acabam repetindo a mesma cultura no escuro — esgotando a umidade da raiz, compactando o solo e multiplicando pragas."*
+
+### 0:35 – 1:25 · A Solução + Dados da NASA
+> *"Nós evoluímos o **PersonalAgro (Zé Agro)** para resolver exatamente o desafio de rotação de culturas resiliente ao clima. Nosso motor cruza diariamente:*
+> *1. **Observações da Terra da NASA**: umidade na zona de raiz (`GWETROOT`), precipitação e dias de calor extremo via **NASA POWER**, além de camadas **MODIS NDVI** e **SMAP** via **NASA GIBS**;*
+> *2. **Previsão de 14 dias com evapotranspiração FAO**;*
+> *3. **Perfil do solo local, características agronômicas da Embrapa e a prioridade do próprio produtor** — acessado tanto em 4 cliques na web quanto por áudio e texto direto no WhatsApp."*
+
+### 1:25 – 2:10 · Demonstração Rápida (1 Fluxo Completo)
+> *(Mostrar a tela `/rotacao` ou o WhatsApp do Zé Agro em ação):*
+> *"O produtor escolhe a cidade em Goiás, o último cultivo, o tipo de terra e sua prioridade — por exemplo, economizar água em Rio Verde após colher soja. Na hora, comparamos o risco de repetir a monocultura com um **Ranking Numerado (#1, #2, #3)** de rotação em 3 etapas, mostrando água conservada no solo, cobertura de palhada, saldo de nitrogênio e a janela exata para plantar. Tudo isso alimenta anonimamente um termômetro regional sem expor nenhum dado pessoal do produtor."*
+
+### 2:10 – 2:45 · A Prova Real (Evidência de Validação — Método Thaynara)
+> *(Preencher com os números reais coletados na Ficha de Evidências!)*
+> *"Não entregamos apenas código: testamos a ferramenta com **5 pessoas de fora da equipe** usando dados reais da NASA de Goiás. Na **v1**, **[X] de 5** concluíram a escolha e travaram em **[descrever ajuste real]**. Ajustamos **[o que mudaram na v2]** e, na **v2**, **[5] de 5** escolheram a rotação recomendada em menos de **[tempo]**, provando que os dados espaciais viram decisão prática de campo."*
+
+### 2:45 – 3:00 · Transparência & Visão de Futuro
+> *"Para estas 48 horas, o motor determinístico de rotação, a integração com o WhatsApp e as camadas visuais NASA GIBS rodam ao vivo, apoiados por uma base real pré-coletada dos últimos 30 dias da NASA POWER para seis polos de Goiás. Na próxima fase, esse mesmo pulso anônimo conecta safra prevista a mercados compradores e freteiros da região."*
+
+---
+
+## 2. Roteiro da Demo Ao Vivo (Plano A + Plano B)
+
+1. **Plano A (Ao Vivo no Navegador + WhatsApp):**
+   - Abrir `http://localhost:3000/rotacao` no navegador (modo responsivo ou tela cheia).
+   - Clicar em **Rio Verde** → **Soja** → **Terra Arenosa** → **💧 Economizar Água**.
+   - Mostrar o alerta de risco de repetir Soja vs. **#1 Recomendado** + alternar a camada do mapa para **NASA Vegetação (MODIS NDVI)** ou **NASA Umidade do Solo (SMAP)**.
+   - Clicar em **📲 Enviar Plano #1 no WhatsApp** (ou mostrar o Zé Agro no WhatsApp respondendo à pergunta *"Colhi soja em Rio Verde e quero economizar água na próxima safra, o que eu planto?"* acionando `planejar_rotacao_nasa`).
+2. **Plano B (Caso falte internet no palco):**
+   - Como `src/data/nasa_goias_baseline.json` e `community_signals.json` ficam locais no servidor, `GET /rotacao`, `GET /api/rotacao/cidades` e `POST /api/rotacao/simular` continuam funcionando **100% offline** em milissegundos! Tenham 2 prints de backup das camadas do mapa GIBS caso o Wi-Fi caia.

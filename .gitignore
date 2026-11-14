@@ -9,4 +9,4 @@ auth_info_baileys/
 qrcode.png
 store-*.json
 backups/
-data/
+/data/
