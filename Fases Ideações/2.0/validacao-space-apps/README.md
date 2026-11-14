@@ -14,6 +14,13 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 8. [07 — Guia de Slides, Prints Passo a Passo e QR Code (Pitch Day)](07-GUIA-SLIDES-PRINTS-E-QRCODE-PITCH.md) — onde posicionar cada print e o QR Code do WhatsApp nos 6 slides, roteiro de 4 mensagens para prints perfeitos e rota ao vivo `/testar`.
 9. [08 — Roteiro Secundário (Estilo VC) & Prompt para o Gamma](08-ROTEIRO-SECUNDARIO-E-PROMPT-GAMMA.md) — versão alternativa do roteiro de fala + prompt de 8 slides salvo para o Gamma.app (com revisão de pontos de atenção, sem alterar os roteiros anteriores).
 
+### Pasta Comparativa de Versões ([`versoes-pitch/`](versoes-pitch/))
+- [`versoes-pitch/ideia-1-pitch.md`](versoes-pitch/ideia-1-pitch.md) — **Ideia 1 de Pitch** (roteiro principal consolidado: Tomate + Seu José + motor matemático vs. ChatGPT + NASA/Embrapa/Mercado).
+- [`versoes-pitch/skynet-1-pitch.md`](versoes-pitch/skynet-1-pitch.md) — **Skynet 1** (roteiro alternativo #1 com foco em rotação).
+- [`versoes-pitch/skynet-2-pitch.md`](versoes-pitch/skynet-2-pitch.md) — **Skynet 2** (roteiro alternativo #2 com comparativo "A Balança" + alertas técnicos).
+- [`versoes-pitch/slide-1-gamma.md`](versoes-pitch/slide-1-gamma.md) — **Slide 1** (prompt Gamma #1 alinhado à Skynet 1).
+- [`versoes-pitch/slide-2-gamma.md`](versoes-pitch/slide-2-gamma.md) — **Slide 2** (prompt Gamma #2 alinhado à Skynet 2 + comparativo com Slide 1).
+
 ## Atalhos Relacionados no Repositório
 
 - **QR Codes & Prints prontos (`assets/`):** [`assets/qr-whatsapp-pitch-exemplo.png`](assets/qr-whatsapp-pitch-exemplo.png) · [`assets/prints/`](assets/prints/)
