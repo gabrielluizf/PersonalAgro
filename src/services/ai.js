@@ -9,7 +9,7 @@ import { salvarRegistroCampo, listarRegistros, resumirRegistros, formatarResumo 
 import { calcularSafra, formatarCalculoSafra, relacaoTroca, formatarRelacaoTroca, compararCustoAplicacao, formatarComparacaoAplicacao, criarConta, listarContas, baixarConta, formatarContas } from './finance.js';
 import { criarLembrete, listarLembretes, cancelarLembrete, formatarLembretes } from './reminders.js';
 import { melhorJanela, formatarJanela } from './janela.js';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp } from './rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, CONVITE_FORMA_PROFISSIONAL } from './rotation.js';
 import { registrarSinalAnonimo } from './communitySignals.js';
 import { consultarPrecoCeasa } from './market.js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -494,7 +494,7 @@ export function detectarIntencaoNatural(rawText = '') {
 /**
  * Interpreta mensagens de rotação compartilhadas do painel web (/rotacao) ou o comando rápido ROTACAO.
  */
-export function interpretarMensagemRotacao(rawText = '', memoryCity = null, registeredCrop = 'indefinido') {
+export function interpretarMensagemRotacao(rawText = '', memoryCity = null, registeredCrop = 'indefinido', history = []) {
     const texto = String(rawText || '').trim();
     if (!texto) return null;
 
@@ -526,6 +526,27 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
             planoTop1,
             escoamentoInfo,
             resposta: linhas.join('\n')
+        };
+    }
+
+    const norm = normSemAcento(texto);
+    const pediuProfissionalExplicito = /\b(forma\s+profissional|modo\s+profissional|versao\s+profissional|ficha\s+tecnica|relatorio\s+tecnico|dados\s+tecnicos|numeros\s+tecnicos|ver\s+os\s+numeros|quero\s+(a\s+|da\s+)?profissional)\b/i.test(norm);
+    const ultimaAssistant = (history || []).slice().reverse().find((m) => m.role === 'assistant')?.content || '';
+    const botOfereceuProfissional = /forma\s+\*?profissional/i.test(normSemAcento(ultimaAssistant));
+    const confirmouCurto = /^(sim|quero|quero\s+sim|pode\s+mandar|manda|manda\s+ai|mostra|mostra\s+ai|bora|quero\s+saber|quero\s+ver|pode\s+ser|aceito)[\s!?.]*$/i.test(norm);
+
+    if (pediuProfissionalExplicito || (botOfereceuProfissional && confirmouCurto)) {
+        const contextoHistorico = (history || [])
+            .filter((m) => m.role === 'user' && m.content)
+            .slice(-3)
+            .map((m) => String(m.content))
+            .join(' ');
+        const textoCombinado = `${contextoHistorico} ${texto}`.trim();
+        const cidadeHist = detectarCidadeConversa(history, memoryCity) || memoryCity;
+        return {
+            tipo: 'comando_rotacao',
+            modo: 'profissional',
+            ...extrairContextoRotacaoPergunta(textoCombinado, cidadeHist, registeredCrop)
         };
     }
 
@@ -582,7 +603,7 @@ const CONFIANCA_RULE = `NÍVEL DE CONFIANÇA: em diagnóstico ou recomendação 
 
 const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de campo, contas, lembretes ou cálculos, use linhas curtas com rótulos (*Caderno*, *Contas*, *Lembretes*, *Conta da safra*), números exatos e nada inventado. Para planilha do caderno, diga: "se quiser em planilha, é só me pedir 'me manda a planilha do caderno'".`;
 
-const ROTACAO_NASA_RULE = `ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO (NASA) E ESCOAMENTO: Sempre que o produtor perguntar o que plantar depois da colheita, como fazer rotação/sucessão de culturas, como recuperar terra cansada, economizar água no solo ou onde/como escoar e vender a produção na região, chame IMEDIATAMENTE a ferramenta 'planejar_rotacao_nasa' passando a cidade, cultura_anterior e prioridade (agua, solo, renda, escoamento ou pragas). Não trave pedindo variedade antes de rodar o plano. Na resposta, destaque o #1 Recomendado, a umidade na raiz da NASA, a janela de 14 dias e o canal de escoamento regional.`;
+const ROTACAO_NASA_RULE = `ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO (NASA) E ESCOAMENTO: Sempre que o produtor perguntar o que plantar depois da colheita, se compensa repetir a planta, como recuperar terra cansada, economizar água no solo ou onde vender a produção na região, chame IMEDIATAMENTE a ferramenta 'planejar_rotacao_nasa' passando a cidade, cultura_anterior e prioridade (agua, solo, renda, escoamento ou pragas). Não trave pedindo variedade antes de rodar o plano. Responda em LINGUAGEM NATURAL DE CONVERSA DE ROÇA (sem despejar tabela técnica nem siglas como "t/ha", "kg/ha", "93/100" ou "PLANO DE ROTAÇÃO"). Fale direto se compensa ou não, como está a umidade da terra e a chuva, qual a melhor opção pra plantar agora e onde vender ali perto. No final, SEMPRE pergunte de forma opcional: "Quer saber da forma profissional (com todos os números técnicos)? É opcional — se quiser, é só falar!".`;
 
 const DEGRADED_RULE = `MODO ECONÔMICO ATIVO: este usuário estourou as 20 consultas grátis do mês. Regras:
 - Responda em no máximo 2-3 linhas, conselho básico e prático que você mesmo souber, SEM usar nenhuma ferramenta.
@@ -678,7 +699,7 @@ export function buildCropMessages(routeKey, messageHistory, userPlan, userCrop, 
 - Cidade: ${cidadeResolvida || 'não informada (se ele citar a cidade, use a ferramenta memorizar_cidade)'}
 - Anotações de conversas passadas: ${memory.notes || 'nenhuma ainda'}`;
     const nasaInjectedBlock = memory?.rotacaoNasaTexto
-        ? `\nDADOS REAIS JÁ PUXADOS DO SATÉLITE NASA + CLIMA + ESCOAMENTO PARA ${cidadeResolvida || 'A CIDADE DO PRODUTOR'} (OBRIGATÓRIO USAR ESTES NÚMEROS NA RESPOSTA — NÃO PERGUNTE VARIEDADE E NÃO PERGUNTE PREVISÃO DE CHUVA AO PRODUTOR):\n${memory.rotacaoNasaTexto}`
+        ? `\nDADOS REAIS JÁ PUXADOS DO SATÉLITE NASA + CLIMA + ESCOAMENTO PARA ${cidadeResolvida || 'A CIDADE DO PRODUTOR'} (USE ESTES FATOS EM LINGUAGEM NATURAL DE CONVERSA — NÃO DEVOLVA CABEÇALHO FORMAL TIPO "PLANO DE ROTAÇÃO", NEM SIGLAS COMO "t/ha" OU "kg/ha", NÃO PERGUNTE VARIEDADE E NÃO PERGUNTE CHUVA; NO FINAL PERGUNTE SE QUER VER DA FORMA PROFISSIONAL OPCIONAL):\n${memory.rotacaoNasaTexto}`
         : '';
     const climaInjectedBlock = memory?.climaAtualTexto
         ? `\nPREVISÃO DO TEMPO JÁ PUXADA PARA ${cidadeResolvida || 'A REGIÃO'} (ENTREGUE ESSES DADOS AO PRODUTOR — PROIBIDO PERGUNTAR A PREVISÃO DE CHUVA PARA ELE):\n${memory.climaAtualTexto}`
@@ -1100,10 +1121,18 @@ export function resolverSaidaRotacao(rawContent, ultimoResumoRotacao, ehRotacaoC
     const base = (rawContent && rawContent.trim()) || ultimoResumoRotacao || "Desculpe, não consegui formular uma resposta agora.";
     const perguntouChuva = /qual\s+(a\s+)?(sua\s+)?previs[aã]o\s+de\s+chuva/i.test(base);
     if (ehRotacaoConversa && ultimoResumoRotacao) {
-        const travou = /qual\s+(a\s+)?(sua\s+)?variedade|preciso\s+saber.{0,35}variedade/i.test(base)
+        const ficouFormalDemais = /\*?\s*PLANO DE ROTA[ÇC][ÃA]O\b|#1\s*Recomendado|Base NASA|\bt\/ha\b|\bkg\/ha\b/i.test(base);
+        const travou = ficouFormalDemais
+            || /qual\s+(a\s+)?(sua\s+)?variedade|preciso\s+saber.{0,35}variedade/i.test(base)
             || perguntouChuva
             || !/\d+%|\bmm\b/i.test(base);
-        return sanitizarSaidaGuardrail(travou ? ultimoResumoRotacao : base, estiloUsuario);
+        if (travou) {
+            return sanitizarSaidaGuardrail(ultimoResumoRotacao, estiloUsuario);
+        }
+        const textoComConvite = /forma\s+\*?profissional/i.test(base)
+            ? base
+            : `${base}\n\n${CONVITE_FORMA_PROFISSIONAL}`;
+        return sanitizarSaidaGuardrail(textoComConvite, estiloUsuario);
     }
     if (perguntouChuva && climaAtualTexto) {
         return sanitizarSaidaGuardrail(climaAtualTexto, estiloUsuario);
@@ -1132,7 +1161,11 @@ export async function executarRotacaoNasaERegistrar({ cidade, culturaAnterior, t
             planoEscolhido: resultado.ranking?.[0]?.titulo
         });
     } catch {}
-    return { resultado, texto: formatarRotacaoWhatsApp(resultado) };
+    return {
+        resultado,
+        texto: formatarRotacaoNaturalWhatsApp(resultado),
+        textoProfissional: formatarRotacaoWhatsApp(resultado)
+    };
 }
 
 export async function generateAgroResponse(messageHistory, userPlan, userCrop, userVariety, whatsappNumber, _isRetry = false, degraded = false, memory = {}) {
@@ -1400,7 +1433,7 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                         content: JSON.stringify({ resultado: r, texto: formatarJanela(r) })
                     });
                 } else if (toolCall.function.name === 'planejar_rotacao_nasa') {
-                    const cidade = args?.cidade || memory?.city || 'Rio Verde';
+                    const cidade = args?.cidade || memoryEnriquecida.city || 'Rio Verde';
                     const rotObj = (rotPre && !args?.tipo_solo && !args?.prioridade && !args?.cidade)
                         ? rotPre
                         : await executarRotacaoNasaERegistrar({
@@ -1416,7 +1449,7 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: JSON.stringify(rotObj)
+                        content: JSON.stringify({ resultado: rotObj.resultado, texto: rotObj.texto })
                     });
                 } else {
                     // Tool desconhecida: devolve vazio pra não travar a conversa final

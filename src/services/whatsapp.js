@@ -599,7 +599,7 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                 history.shift();
             }
 
-            const rotacaoIntent = interpretarMensagemRotacao(textContext, check.city, check.selectedCrop);
+            const rotacaoIntent = interpretarMensagemRotacao(textContext, check.city, check.selectedCrop, history);
             if (rotacaoIntent) {
                 let respostaRotacao = '';
                 if (rotacaoIntent.tipo === 'plano_compartilhado') {
@@ -625,7 +625,7 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                             planoEscolhido: r.ranking?.[0]?.titulo
                         });
                     } catch {}
-                    respostaRotacao = `${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
+                    respostaRotacao = `📋 *Aqui tá no modo profissional (ficha técnica completa):*\n\n${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
                 }
 
                 history.push({ role: 'assistant', content: respostaRotacao });

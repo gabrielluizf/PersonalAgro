@@ -770,6 +770,57 @@ export async function avaliarRotacaoNasa({
     };
 }
 
+export const CONVITE_FORMA_PROFISSIONAL = 'Quer saber da *forma profissional* (com todos os números técnicos de solo, chuva e satélite)? É opcional — se quiser, é só me falar!';
+
+/**
+ * Formata a recomendação de plantio e venda em linguagem simples e natural do campo,
+ * deixando os dados técnicos completos como escolha secundária opcional do produtor.
+ */
+export function formatarRotacaoNaturalWhatsApp(r) {
+    if (!r?.ok || !r.ranking?.length) {
+        return 'Não consegui puxar os dados daqui agora. Me fala de qual cidade você tá falando e o que colheu por último!';
+    }
+    const top1 = r.ranking[0];
+    const top2 = r.ranking[1];
+    const n = r.leitura_nasa;
+    const c = r.contexto;
+    const cidadeNome = String(c.municipio || '').split(' - ')[0].trim() || c.municipio;
+    const primeiraPlanta = top1.etapas?.[0]?.nome || top1.titulo.split('→')[0]?.trim() || top1.titulo;
+
+    const chuvaMm = Math.round(Number(n.chuva_prevista_14d_mm || 0));
+    const resumoChuva = chuvaMm >= 60
+        ? `vem chuva boa nos próximos 14 dias (cerca de ${chuvaMm} mm)`
+        : chuvaMm >= 25
+            ? `tem uma chuva razoável prevista pros próximos 14 dias (uns ${chuvaMm} mm)`
+            : `a chuva vai ser bem curta nos próximos 14 dias (só uns ${chuvaMm} mm)`;
+
+    const riscoBaixo = /baixo/i.test(r.risco_monocultura?.nivel_risco || '');
+    const motivoBruto = String(r.risco_monocultura?.motivos?.[0] || 'puxa praga e doença da safra anterior').replace(/\.$/, '');
+    const motivoFalado = motivoBruto.charAt(0).toLowerCase() + motivoBruto.slice(1);
+    const abertura = riscoBaixo
+        ? `Aqui em *${cidadeNome}*, a terra tá com uns *${n.caixa_agua_raiz_pct}%* de umidade na raiz e ${resumoChuva}. Até dá pra segurar, mas alternar ainda protege mais o chão.`
+        : `Em *${cidadeNome}*, repetir *${c.cultura_anterior}* direto agora não compensa muito: ${motivoFalado}. A umidade na raiz tá em *${n.caixa_agua_raiz_pct}%* e ${resumoChuva}.`;
+
+    const focoLimpo = top1.foco ? ` ${top1.foco}` : '';
+    const dicaPlantio = `O melhor caminho agora é jogar *${primeiraPlanta}* primeiro (sequência: *${top1.titulo}*).${focoLimpo}`.trim();
+
+    const escoamento = top1.escoamento?.canal_recomendado
+        ? `Pra vender na região, o caminho mais fácil perto de ${cidadeNome} é por aqui: ${top1.escoamento.canal_recomendado}`
+        : '';
+
+    const segundaOpcao = top2
+        ? `Se preferir outra saída que também vai bem aí: *${top2.titulo}*.`
+        : '';
+
+    return [
+        abertura,
+        dicaPlantio,
+        escoamento,
+        segundaOpcao,
+        CONVITE_FORMA_PROFISSIONAL
+    ].filter(Boolean).join('\n\n');
+}
+
 /**
  * Formata a resposta resumida do plano de rotação para uso direto no WhatsApp.
  */

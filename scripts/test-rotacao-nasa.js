@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
 import {
     detectarEstiloUsuario,
     construirBlocoAdaptacaoFala,
@@ -420,6 +420,38 @@ async function runTests() {
     );
     assert.match(saidaPerguntouChuva, /Rio Verde/);
     assert.match(saidaPerguntouChuva, /\d+%/);
+
+    // 14. Modo natural como padrão + "forma profissional" como opção secundária do usuário
+    assert.doesNotMatch(execNatural.texto, /PLANO DE ROTAÇÃO|#1 Recomendado|\bt\/ha\b|\bkg\/ha\b/);
+    assert.match(execNatural.texto, /forma profissional/i);
+    assert.match(execNatural.texto, /opcional/i);
+
+    const saidaNaturalDireta = formatarRotacaoNaturalWhatsApp(execNatural.resultado);
+    assert.match(saidaNaturalDireta, /Rio Verde/);
+    assert.match(saidaNaturalDireta, /Quer saber da \*forma profissional\*/);
+
+    // Se o LLM ainda devolver o relatório formal por conta própria, substitui pela versão natural
+    const formalLlm = '*PLANO DE ROTAÇÃO — Rio Verde - GO* (Base NASA)\n• *#1 Recomendado (93/100):* Braquiária (18 t/ha)';
+    const saidaConvertidaParaNatural = resolverSaidaRotacao(formalLlm, execNatural.texto, true, { registro: 'neutro_direto' });
+    assert.doesNotMatch(saidaConvertidaParaNatural, /PLANO DE ROTAÇÃO/);
+    assert.match(saidaConvertidaParaNatural, /forma profissional/i);
+
+    // Se o produtor pedir explicitamente ou responder "quero sim" após o convite, aí sim entrega a ficha profissional
+    const histConviteProf = [
+        { role: 'user', content: 'Colhi soja em rio verde, compensa eu plantar denovo?' },
+        { role: 'assistant', content: saidaNaturalDireta }
+    ];
+    const reqProfExplicito = interpretarMensagemRotacao('quero saber da forma profissional', null, 'indefinido', histConviteProf);
+    assert.equal(reqProfExplicito?.tipo, 'comando_rotacao');
+    assert.equal(reqProfExplicito?.modo, 'profissional');
+    assert.equal(reqProfExplicito?.cidade, 'Rio Verde');
+    assert.equal(reqProfExplicito?.culturaAnterior, 'soja');
+
+    const reqProfCurto = interpretarMensagemRotacao('quero sim', null, 'indefinido', histConviteProf);
+    assert.equal(reqProfCurto?.tipo, 'comando_rotacao');
+    assert.equal(reqProfCurto?.modo, 'profissional');
+    assert.equal(reqProfCurto?.cidade, 'Rio Verde');
+    assert.equal(reqProfCurto?.culturaAnterior, 'soja');
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, linguagem natural, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }
