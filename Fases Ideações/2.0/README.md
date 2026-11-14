@@ -8,3 +8,10 @@ Esta pasta reúne a estratégia, a análise crítica, a arquitetura técnica, os
 3. [03 — Balanceamento de IAs vs. Algoritmos e Custo × Qualidade](03-BALANCEAMENTO-IAS-E-ALGORITMOS.md)
 4. [04 — Bancos de Dados, Schemas e Consultas SQL](04-BANCOS-DE-DADOS-E-CONSULTAS.md)
 5. [05 — Plano Tático Hackathon Goiânia (MVP 48h)](05-PLANO-HACKATHON-GOIANIA-48H.md)
+
+## Kit Aplicado ao Desafio Oficial (PDFs das Mentorias + Validação)
+- [Índice do Kit de Validação & Pitch](validacao-space-apps/README.md)
+- [00 — Análise Completa dos PDFs e Aplicação ao Desafio](validacao-space-apps/00-ANALISE-COMPLETA-PDFS-E-DESAFIO.md)
+- [01 — Corte de Escopo e NASA Earth](validacao-space-apps/01-CORTE-DE-ESCOPO-E-NASA-EARTH.md)
+- [02 — Roteiro de Teste (5 min) e Ficha de Evidências](validacao-space-apps/02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md)
+- [03 — Roteiro de Pitch e Demo Ao Vivo](validacao-space-apps/03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md)

@@ -33,3 +33,10 @@ Esta pasta centraliza todos os **sites oficiais, APIs abertas, arquivos CSV pron
 
 3. **Baixar o CSV diretamente pela aplicação web:**
    Com o servidor rodando, acesse `GET /api/rotacao/csv` ou clique em **"Baixar Dados CSV (NASA + Clima Goiás)"** no rodapé de `/rotacao`.
+
+---
+
+## Documentação de Análise, Escopo, Validação e Pitch
+
+- [Kit Completo das Mentorias Space Apps (`Fases Ideações/2.0/validacao-space-apps/`)](../Fases%20Idea%C3%A7%C3%B5es/2.0/validacao-space-apps/README.md)
+- [Análise Completa dos 2 PDFs e Aplicação ao Desafio Oficial](../Fases%20Idea%C3%A7%C3%B5es/2.0/validacao-space-apps/00-ANALISE-COMPLETA-PDFS-E-DESAFIO.md)

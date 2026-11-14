@@ -1,0 +1,16 @@
+# Kit Space Apps Goiânia — Análise dos PDFs, Escopo, Validação e Pitch
+
+Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**Ideação — Roldão Barros Jr.** e **MVP & Validação — Thaynara Mábille**) para a entrega do **PersonalAgro ("Zé Agro")** no desafio de **Rotação de Culturas & Resiliência do Solo**.
+
+## Ordem de Leitura e Uso pela Equipe
+
+1. [00 — Análise Completa dos PDFs e Aplicação ao Desafio](00-ANALISE-COMPLETA-PDFS-E-DESAFIO.md) — extração passo a passo dos slides de Ideação e Validação + análise comparativa do PersonalAgro + plano ponta a ponta (projeto, escopo, testes, entrega e pitch).
+2. [01 — Corte de Escopo (48h) e Acesso Prático ao NASA Earth](01-CORTE-DE-ESCOPO-E-NASA-EARTH.md) — matriz *Faz / Finge / Fica de Fora* e justificativa técnica das APIs abertas sem chave (**NASA POWER** + **NASA GIBS** + **Open-Meteo 14d**).
+3. [02 — Kit Completo de Validação (Roteiro de 5 min e Fichas)](02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md) — Mapa de Suposições, Cartão de Teste pré-definido, roteiro palavra por palavra e Ficha de Evidências (`v1 → v2`).
+4. [03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo](03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md) — fala cronometrada para os jurados e plano de demo (`/rotacao` + WhatsApp).
+
+## Atalhos Relacionados no Repositório
+
+- **Recursos, Sites, APIs, CSVs e JSONs:** [`recursos-e-dados-nasa/README.md`](../../../recursos-e-dados-nasa/README.md)
+- **Simulador Web:** [`src/public/rotacao.html`](../../../src/public/rotacao.html) (`GET /rotacao`)
+- **Motor de Rotação NASA:** [`src/services/rotation.js`](../../../src/services/rotation.js)
