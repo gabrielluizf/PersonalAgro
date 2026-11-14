@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import Groq from 'groq-sdk';
 import dotenv from 'dotenv';
 import { searchProduto, formatarProdutos, getMelhorImagem } from './shopping.js';
@@ -1610,18 +1612,93 @@ async function googleTTSFetch(text) {
     return Buffer.concat(buffers);
 }
 
-export async function generateAudioResponse(text) {
+const execFileAsync = promisify(execFile);
+
+function resolverBinario(nome) {
+    if (process.platform === 'win32') {
+        const localAppData = process.env.LOCALAPPDATA || '';
+        const candidatos = [
+            localAppData ? path.join(localAppData, 'Programs', 'Python', 'Python311', 'Scripts', `${nome}.exe`) : '',
+            path.join('C:\\Users\\Cauã Felype\\AppData\\Local\\Programs\\Python\\Python311\\Scripts', `${nome}.exe`)
+        ].filter(Boolean);
+        const encontrado = candidatos.find((c) => fs.existsSync(c));
+        if (encontrado) return encontrado;
+    }
+    return nome;
+}
+
+async function gerarMp3TTS(speechText, mp3Path) {
+    const textoSeguro = String(speechText || '').replace(/^[-–\s]+/, '').trim() || 'Certo, parceiro.';
+    const edgeBin = resolverBinario('edge-tts');
     try {
-        const speechText = limparTextoParaFala(text);
-        const audio = await googleTTSFetch(speechText || String(text || ''));
+        await execFileAsync(edgeBin, [
+            '--voice', 'pt-BR-AntonioNeural',
+            '--rate=+8%',
+            '--text', textoSeguro,
+            '--write-media', mp3Path
+        ], {
+            timeout: 20000,
+            env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }
+        });
+        if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 0) {
+            return;
+        }
+    } catch (edgeErr) {
+        console.warn('⚠️ edge-tts indisponível, usando fallback Google TTS:', edgeErr?.message || edgeErr);
+    }
 
-        const tmpDir = fs.existsSync('.tmp') ? '.tmp' : '.';
-        const filePath = `${tmpDir}/response_${Date.now()}.mp3`;
-        fs.writeFileSync(filePath, audio);
+    const audio = await googleTTSFetch(textoSeguro);
+    fs.writeFileSync(mp3Path, audio);
+}
 
-        return filePath;
+async function converterMp3ParaOggOpus(mp3Path, oggPath) {
+    const ffmpegBin = resolverBinario('ffmpeg');
+    await execFileAsync(ffmpegBin, [
+        '-y',
+        '-i', mp3Path,
+        '-c:a', 'libopus',
+        '-b:a', '32k',
+        '-vbr', 'on',
+        '-compression_level', '10',
+        '-frame_duration', '20',
+        '-application', 'voip',
+        '-ar', '48000',
+        '-ac', '1',
+        oggPath
+    ], { timeout: 20000 });
+}
+
+export async function generateAudioResponse(text) {
+    const tmpDir = path.resolve('.tmp');
+    fs.mkdirSync(tmpDir, { recursive: true });
+    const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const mp3Path = path.join(tmpDir, `response_${stamp}.mp3`);
+    const oggPath = path.join(tmpDir, `response_${stamp}.ogg`);
+
+    try {
+        const bruto = String(text || '');
+        const partePrincipal = bruto.includes(SEPARADOR_MENSAGEM_AGREGADA)
+            ? bruto.split(SEPARADOR_MENSAGEM_AGREGADA)[0]
+            : bruto;
+        const speechText = limparTextoParaFala(partePrincipal) || limparTextoParaFala(bruto) || bruto;
+
+        await gerarMp3TTS(speechText, mp3Path);
+
+        try {
+            await converterMp3ParaOggOpus(mp3Path, oggPath);
+            if (fs.existsSync(oggPath) && fs.statSync(oggPath).size > 0) {
+                try { fs.unlinkSync(mp3Path); } catch {}
+                return oggPath;
+            }
+        } catch (convErr) {
+            console.warn('⚠️ Falha na conversão ffmpeg para Ogg Opus, usando MP3:', convErr?.message || convErr);
+        }
+
+        return fs.existsSync(mp3Path) ? mp3Path : null;
     } catch (error) {
         console.error("Erro no generateAudioResponse:", error);
+        try { if (fs.existsSync(mp3Path)) fs.unlinkSync(mp3Path); } catch {}
+        try { if (fs.existsSync(oggPath)) fs.unlinkSync(oggPath); } catch {}
         return null;
     }
 }

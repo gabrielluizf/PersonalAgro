@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
+import { parseBuffer } from 'music-metadata';
 import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
@@ -84,13 +85,13 @@ async function sendHumanLike(sock, sender, text, quotedMsg) {
                 await sock.sendPresenceUpdate('composing', sender);
             } catch {}
             await sleep(Math.min(3000, 700 + parts[i].length * 10));
-            await sock.sendMessage(sender, { text: parts[i] }, i === 0 ? { quoted: quotedMsg } : undefined);
+            await sock.sendMessage(sender, { text: parts[i] }, (i === 0 && quotedMsg) ? { quoted: quotedMsg } : undefined);
             if (i < parts.length - 1) await sleep(600);
         }
     } catch (e) {
         console.error('Erro no envio humanizado, fallback direto:', e.message);
         const limpo = String(text || '').replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n');
-        await sock.sendMessage(sender, { text: limpo }, { quoted: quotedMsg });
+        await sock.sendMessage(sender, { text: limpo }, quotedMsg ? { quoted: quotedMsg } : undefined);
     }
 }
 
@@ -98,6 +99,77 @@ function safeUnlink(filePath) {
     try {
         fs.unlinkSync(filePath);
     } catch {}
+}
+
+function gerarWaveformVoz(buffer, samples = 64) {
+    const wave = new Uint8Array(samples);
+    const len = buffer?.length || 0;
+    for (let i = 0; i < samples; i++) {
+        if (len === 0) {
+            wave[i] = 45;
+            continue;
+        }
+        const pos = Math.floor((i / samples) * len);
+        const byte = buffer[Math.min(len - 1, pos)];
+        const envelope = Math.sin(((i + 0.5) / samples) * Math.PI);
+        const val = Math.round(18 + ((byte / 255) * 0.65 + envelope * 0.35) * 77);
+        wave[i] = Math.max(18, Math.min(95, val));
+    }
+    return wave;
+}
+
+async function sendAudioWithFollowup(sock, sender, fullText, quotedMsg) {
+    const textoBruto = String(fullText || '');
+    const partes = textoBruto
+        .split(SEPARADOR_MENSAGEM_AGREGADA)
+        .map((p) => p.trim())
+        .filter(Boolean);
+
+    const audioFilePath = await generateAudioResponse(partes[0] || textoBruto);
+    if (!audioFilePath || !fs.existsSync(audioFilePath)) return false;
+
+    let audioBuffer;
+    try {
+        audioBuffer = fs.readFileSync(audioFilePath);
+    } finally {
+        safeUnlink(audioFilePath);
+    }
+    if (!audioBuffer || audioBuffer.length === 0) return false;
+
+    let seconds = 10;
+    try {
+        const meta = await parseBuffer(audioBuffer);
+        if (meta?.format?.duration) {
+            seconds = Math.max(1, Math.round(meta.format.duration));
+        }
+    } catch {}
+
+    const isOgg = audioFilePath.toLowerCase().endsWith('.ogg');
+    const payload = isOgg
+        ? {
+            audio: audioBuffer,
+            mimetype: 'audio/ogg; codecs=opus',
+            ptt: true,
+            seconds,
+            waveform: gerarWaveformVoz(audioBuffer)
+        }
+        : {
+            audio: audioBuffer,
+            mimetype: 'audio/mpeg',
+            ptt: false
+        };
+
+    try {
+        await sock.sendMessage(sender, payload, quotedMsg ? { quoted: quotedMsg } : undefined);
+        if (partes.length > 1) {
+            await sleep(600);
+            await sendHumanLike(sock, sender, partes.slice(1).join('\n\n'), null);
+        }
+        return true;
+    } catch (err) {
+        console.error('⚠️ Falha ao enviar áudio no WhatsApp, usando fallback em texto:', err?.message || err);
+        return false;
+    }
 }
 
 // Envia o Pix VIP: QR como imagem + copia-e-cola em mensagem ÚNICA e direta
@@ -654,20 +726,13 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                     }
                 }
 
-                history.push({ role: 'assistant', content: respostaRotacao });
+                history.push({ role: 'assistant', content: respostaRotacao.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n') });
                 if (history.length > 10) history.shift();
 
                 if (msgType === 'audioMessage' && !check.degraded) {
-                    const audioPath = await generateAudioResponse(respostaRotacao);
-                    if (audioPath) {
-                        await sock.sendMessage(sender, {
-                            audio: { url: audioPath },
-                            mimetype: 'audio/mpeg',
-                            ptt: true
-                        }, { quoted: msg });
-                        safeUnlink(audioPath);
-                        return;
-                    }
+                    console.log('Gerando áudio de resposta...');
+                    const enviouAudio = await sendAudioWithFollowup(sock, sender, respostaRotacao, msg);
+                    if (enviouAudio) return;
                 }
                 await sendHumanLike(sock, sender, respostaRotacao, msg);
                 return;
@@ -728,18 +793,9 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
             
             if (msgType === 'audioMessage' && !check.degraded) {
                 console.log('Gerando áudio de resposta...');
-                const audioFilePath = await generateAudioResponse(cleanResponse);
-                if (audioFilePath) {
-                    await sock.sendMessage(sender, {
-                        audio: { url: audioFilePath },
-                        mimetype: 'audio/mpeg',
-                        ptt: true
-                    }, { quoted: msg });
-
-                    // Limpar arquivo temporário de áudio gerado
-                    safeUnlink(audioFilePath);
-                } else {
-                    // Fallback para texto se falhar a geração de áudio
+                const enviouAudio = await sendAudioWithFollowup(sock, sender, cleanResponse, msg);
+                if (!enviouAudio) {
+                    // Fallback para texto se falhar a geração ou envio de áudio
                     await sendHumanLike(sock, sender, cleanResponse + extras, msg);
                 }
             } else {

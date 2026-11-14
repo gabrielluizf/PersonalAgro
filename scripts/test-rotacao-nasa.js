@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, formatarDetalheRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, formatarDetalheRotacaoWhatsApp, listarMunicipiosGoias, SEPARADOR_MENSAGEM_AGREGADA } from '../src/services/rotation.js';
 import {
     detectarEstiloUsuario,
     construirBlocoAdaptacaoFala,
     verificarGuardrailInput,
     sanitizarSaidaGuardrail,
     limparTextoParaFala,
+    generateAudioResponse,
     buildCropMessages,
     interpretarMensagemRotacao,
     detectarIntencaoNatural,
@@ -493,6 +494,16 @@ async function runTests() {
     assert.match(textoJanela, /Rio Verde/);
     assert.match(textoJanela, /ficar em contato/i);
     assert.match(textoJanela, /6h da manhã/);
+
+    // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
+    const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);
+    try {
+        assert.ok(audioPath && audioPath.endsWith('.ogg'), `Áudio deve ser gerado em .ogg para WhatsApp PTT, recebeu: ${audioPath}`);
+        const bufAudio = fs.readFileSync(audioPath);
+        assert.equal(bufAudio.subarray(0, 4).toString('ascii'), 'OggS', 'Arquivo de áudio deve ter assinatura OggS válida');
+    } finally {
+        if (audioPath && fs.existsSync(audioPath)) fs.unlinkSync(audioPath);
+    }
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, linguagem natural, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }
