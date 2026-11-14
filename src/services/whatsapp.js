@@ -9,10 +9,7 @@ import { setProactiveOptin, salvarNota, salvarCidade, salvarCulturaEVariedade, a
 import { apagarDadosLocais } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
 import { verificarAbuso } from './abuso.js';
-import { obterLinkPagamento } from './pagamentos.js';
-import { gerarOuReusarPix, intencaoAtiva } from './cobranca.js';
-import { extrairEmail, validarCpf } from './pagamentos.js';
-import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
+import { registrarUsoRecurso } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao, detectarIntencaoNatural } from './ai.js';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarDetalheRotacaoWhatsApp, SEPARADOR_MENSAGEM_AGREGADA } from './rotation.js';
@@ -172,29 +169,6 @@ async function sendAudioWithFollowup(sock, sender, fullText, quotedMsg) {
     }
 }
 
-// Envia o Pix VIP: QR como imagem + copia-e-cola em mensagem ÚNICA e direta
-// (NUNCA pelo sendHumanLike: fatiar o código no meio quebra o copia-e-cola).
-async function enviarPixVip(sock, sender, msg, r) {
-    const valeAte = r.expiraEm
-        ? new Date(r.expiraEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-        : '';
-    if (r.qr_code_base64) {
-        try {
-            await sock.sendMessage(sender, {
-                image: Buffer.from(r.qr_code_base64, 'base64'),
-                caption: `📸 Escaneia pra pagar R$ 84,99${valeAte ? ` (vale até ${valeAte})` : ''}`
-            }, { quoted: msg });
-        } catch (e) {
-            console.log('Falha ao enviar QR do Pix:', e.message);
-        }
-    }
-    await sock.sendMessage(sender, { text: `📋 Pix copia e cola:\n${r.qr_code}` }, { quoted: msg });
-    let fim = 'Cola no app do banco e paga. Assim que cair, eu libero teu VIP sozinho aqui. 🤝';
-    if (r.ticket_url) fim += `\n\nPrefere ver numa página? ${r.ticket_url}`;
-    if (r.reusado) fim += `\n\n(Aproveitei teu código ainda válido — nada cobrado a mais.)`;
-    await sendHumanLike(sock, sender, fim, msg);
-}
-
 // Resumo técnico curto para levar ao agrônomo/veterinário/Emater
 function resumoParaTecnico(history) {
     const falas = (history || []).slice(-8).map((m) => {
@@ -220,23 +194,15 @@ async function atenderIntencaoNatural(intencao, { sock, sender, msg, whatsappNum
 
     if (tipo === 'ajuda') {
         console.log(`Ajuda natural solicitada por ${whatsappNumber}`);
-        const menu = `🌾 *ZÉ AGRO — COMO CONVERSAR COMIGO*
+        const menu = `🌾 *Opa! Eu sou o Zé Agro, teu parceiro de lavoura aqui no zap.*
 
-Fica tranquilo: aqui *você não precisa decorar nenhum comando nem palavra difícil*. É só conversar comigo normal, do jeito que você fala na roça — pode mandar *ÁUDIO* 🎙️ ou *TEXTO* 💬!
+Pode conversar comigo normal por *texto*, *áudio* 🎙️ ou mandar *foto* 📸 da planta:
 
-Olha exemplos do que você pode me falar ou perguntar:
+• *O que plantar depois da colheita e rotação:* _"Colhi soja em Rio Verde, compensa plantar de novo?"_ ou _"Minha terra tá cansada e seca, o que aguenta?"_
+• *Custos, manejo e onde vender:* _"Quanto gasto pra plantar braquiária?"_, _"São 10 hectares"_ ou _"Pra quem eu vendo gergelim aqui perto?"_
+• *Clima, chuva e janela de plantio:* _"Qual a melhor janela? Vai me avisando aí"_
 
-📸 *Planta ou criação doente:* só mandar uma *FOTO* da folha, do pasto ou do animal que eu olho na hora.
-🌱 *O que plantar agora e terra cansada:* _"Tirei a soja, o que eu planto agora?"_ ou _"Minha terra tá seca e fraca, o que aguenta?"_
-🚚 *Onde vender a produção:* _"Pra quem eu vendo mandioca aqui perto?"_ ou _"Quem compra milho na minha região?"_
-🌦️ *Chuva e lua boa pra plantar:* _"Vai chover essa semana em Itaguaru?"_
-💰 *Preço do dia (CEASA) e insumos:* _"Quanto tá a caixa do tomate?"_ ou _"Quanto tá o óleo de neem?"_
-📓 *Anotar gastos e lembretes:* _"Anota que gastei 300 reais de diesel"_ ou _"Me lembra amanhã cedo de vacinar os bezerros"_
-🌅 *Receber o tempo todo dia cedo:* só falar _"Me manda o tempo todo dia de manhã"_ (ou _"Para de mandar aviso"_ quando não quiser mais).
-🧑‍🌾 *Levar no agrônomo/Emater:* só pedir _"Monta um resumo pra eu levar no técnico"_.
-📊 *Baixar tuas anotações:* só pedir _"Me manda a planilha do caderno"_.
-
-Você tem *20 conversas grátis todo mês* com tudo liberado. Agora me diz aí: *o que tá precisando olhar na tua terra hoje?* 🤝`;
+Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
         await sendHumanLike(sock, sender, menu, msg);
         return true;
     }
@@ -272,30 +238,7 @@ Você tem *20 conversas grátis todo mês* com tudo liberado. Agora me diz aí: 
     }
 
     if (tipo === 'quero_vip') {
-        marcarQueroVip(undefined, whatsappNumber);
-        const temPixAuto = !!process.env.MP_ACCESS_TOKEN;
-        let respostaVip = `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n`;
-        let temOpcao = false;
-        if (temPixAuto) {
-            respostaVip += `\n📧 Me manda teu *e-mail* que eu gero teu *Pix copia e cola* na hora. Pagou, liberou sozinho. 🤝`;
-            temOpcao = true;
-        }
-        try {
-            const mp = await obterLinkPagamento(whatsappNumber);
-            if (mp?.link) {
-                respostaVip += `\n\n💳 Prefere cartão? Paga aqui:\n${mp.link}`;
-                temOpcao = true;
-            }
-        } catch {}
-        const pix = process.env.PIX_CHAVE;
-        if (pix && !temPixAuto) {
-            respostaVip += `\n\n🔑 Ou Pix direto: ${pix}\n\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`;
-            temOpcao = true;
-        }
-        if (!temOpcao) {
-            respostaVip += `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
-        }
-        await sendHumanLike(sock, sender, respostaVip, msg);
+        await sendHumanLike(sock, sender, 'Fica tranquilo, sô! O Zé Agro tá 100% liberado e gratuito por aqui — não precisa pagar nada nem assinar VIP. Pode mandar tua dúvida de lavoura, áudio ou foto à vontade! 🤝', msg);
         return true;
     }
 
@@ -478,87 +421,26 @@ export async function connectToWhatsApp() {
                 }
             }
 
-            // Pagamento VIP: "paguei"/comprovante com flag QUERO VIP → avisa o dono
-            if (!ehDono && temQueroVip(undefined, whatsappNumber) && parecePagamento(rawText)) {
-                try {
-                    if (ownerNumber) {
-                        await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, { text: `💰 Pagamento VIP: ${whatsappNumber} disse que pagou. Confirma com /vip ${whatsappNumber}` });
-                    }
-                } catch {}
-                limparQueroVip(undefined, whatsappNumber);
-                await sendHumanLike(sock, sender, 'Recebido! 🫡 Vou conferir aqui e já te libero o VIP. Valeu pela confiança, sô!', msg);
-                return;
-            }
-
-            // E-mail pro Pix automático (flag QUERO VIP): gera o código sem gastar IA.
-            // "Paguei" já foi tratado acima; aqui só entra e-mail/CPF de verdade.
-            if (!ehDono && temQueroVip(undefined, whatsappNumber) && !parecePagamento(rawText) && process.env.MP_ACCESS_TOKEN) {
-                const emailNovo = extrairEmail(rawText);
-                const cpf = validarCpf(rawText);
-                if (emailNovo || cpf) {
-                    const pend = intencaoAtiva(undefined, whatsappNumber);
-                    const email = emailNovo || pend?.email;
-                    if (!email) {
-                        await sock.sendMessage(sender, { text: 'Me manda teu e-mail primeiro que eu gero o Pix. 📧' }, { quoted: msg });
-                        return;
-                    }
-                    const r = await gerarOuReusarPix(undefined, { numero: whatsappNumber, email, ...(cpf ? { cpf } : {}) });
-                    if (r.precisaCpf) {
-                        await sock.sendMessage(sender, { text: `Beleza, ${email}! Agora me manda os 11 números do teu CPF (o Mercado Pago exige pra gerar o Pix).` }, { quoted: msg });
-                        return;
-                    }
-                    if (r.erro || !r.qr_code) {
-                        await sock.sendMessage(sender, { text: `Eita, ${r.erro || 'não consegui gerar o Pix agora. Tenta de novo em 1 min.'}` }, { quoted: msg });
-                        return;
-                    }
-                    await enviarPixVip(sock, sender, msg, r);
-                    return;
-                }
-            }
-
             const intencaoTexto = detectarIntencaoNatural(rawText);
             if (intencaoTexto && intencaoTexto.tipo !== 'exportar_csv') {
                 await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber });
                 return;
             }
 
-            // Passa o número pela guilhotina (middleware de assinatura)
+            // Verifica/carrega perfil do produtor (cota e VIP desativados)
             const check = await checkMessageLimit(whatsappNumber);
 
         if (!check.allowed) {
-            // Bloqueado: responde com o texto vendedor + recap real do que ele usou
-            let replyBloqueio = check.reply;
-            try {
-                const resumo = resumoUso(undefined, whatsappNumber);
-                if (resumo?.texto) replyBloqueio += `\n\n(esse mês tu usou: ${resumo.texto} — no VIP nada disso acaba)`;
-            } catch {}
-            await sock.sendMessage(sender, { text: replyBloqueio }, { quoted: msg });
+            await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
         } else {
-            // Exportação do caderno em CSV (conta como mensagem, fora da IA)
+            // Exportação do caderno em CSV
             if (intencaoTexto?.tipo === 'exportar_csv') {
                 await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber });
                 return;
             }
-            // Lead novo: boas-vindas do Zé Agro antes de responder o que ele pediu
+            // Boas-vindas automáticas desativadas para evitar parede de texto na primeira mensagem
             if (check.isNew) {
-                console.log(`🎉 Novo lead: ${whatsappNumber} — enviando boas-vindas`);
-                const boasVindas = `Opa, firmeza! 🌾 Eu sou o *Zé Agro*, teu parceiro de lavoura direto aqui no zap!
-
-Comigo *você não precisa decorar nenhum comando nem palavra difícil* — pode mandar *ÁUDIO* 🎙️ falando normal ou escrever do teu jeito que eu te entendo:
-
-📸 *Manda uma FOTO* da planta doente ou animal ferido → eu digo o que é e como resolver
-🎙️ *Manda um ÁUDIO* → eu te escuto e respondo em áudio também
-🌱 *Não sabe o que plantar depois da colheita?* → fala _"tirei a soja em Rio Verde, o que eu planto agora?"_ ou _"minha terra tá cansada e seca, o que aguenta?"_
-🚚 *Quer saber pra quem vender?* → pergunta _"pra quem eu vendo mandioca aqui perto?"_
-🌦️ *Previsão de chuva e lua boa* → _"vai chover essa semana em Itaguaru?"_
-💰 *Preço da CEASA e insumos* → _"quanto tá o tomate hoje?"_ ou _"onde acho óleo de neem?"_
-🐄 *Gado de corte e leite, crédito Pronaf, gastos e lembretes* → só pedir normal, tipo _"anota 300 reais de diesel"_ ou _"me avisa do tempo todo dia cedo"_
-
-Você tem *20 conversas grátis todo mês* com tudo liberado. Se em algum momento bater dúvida de como mexer, é só falar *"como é que funciona isso?"*.
-(Seu número fica só pra te identificar aqui; se um dia quiser apagar tudo teu, basta pedir _"apaga meus dados"_.)
-
-Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
-                await sendHumanLike(sock, sender, boasVindas, msg);
+                console.log(`🎉 Novo lead: ${whatsappNumber} (boas-vindas automáticas desativadas)`);
             }
             // Permitido: repassa para a IA
 
@@ -573,24 +455,6 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
             } else if (msgType === 'extendedTextMessage') {
                 textContext = cortar(messageContent.extendedTextMessage.text);
             } else if (msgType === 'imageMessage') {
-                // No modo econômico, análise de foto é exclusividade VIP (pitch direto, sem gastar IA)
-                if (check.degraded) {
-                    console.log('Modo econômico: foto recebida, respondendo pitch VIP.');
-                    await sendHumanLike(sock, sender, "Opa, foto chegou! 📸 Só que a análise de imagem virou recurso VIP, sô — seu mês grátis esgotou. O Premium (R$ 84,99/mês) destrava leitura de foto, resposta em áudio e clima na hora. Enquanto isso, me descreve o que você tá vendo na planta que eu ajudo no que der!", msg);
-                    return;
-                }
-                // Comprovante de Pix (foto) com flag QUERO VIP: sem gastar Gemini
-                const captionRecibo = messageContent.imageMessage.caption || '';
-                if (!ehDono && temQueroVip(undefined, whatsappNumber) && parecePagamento(captionRecibo)) {
-                    try {
-                        if (ownerNumber) {
-                            await sock.sendMessage(`${ownerNumber}@s.whatsapp.net`, { text: `💰 Pagamento VIP: ${whatsappNumber} mandou comprovante (foto). Confirma com /vip ${whatsappNumber}` });
-                        }
-                    } catch {}
-                    limparQueroVip(undefined, whatsappNumber);
-                    await sendHumanLike(sock, sender, 'Comprovante recebido! 🫡 Vou conferir e já te libero o VIP. Valeu, sô!', msg);
-                    return;
-                }
                 console.log('Baixando imagem para análise...');
                 try {
                     const buffer = await downloadMediaMessage(msg, 'buffer', { }, { 
@@ -769,28 +633,8 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                 }
             }
             
-            // Persuasão honesta: só em texto, nunca pra VIP, frequência limitada
-            let extras = '';
-            const ehVip = check.planType === 'premium';
-            const ehTexto = msgType !== 'audioMessage';
-            if (!ehVip && ehTexto) {
-                if (!check.degraded) {
-                    const nudge = deveNudge(undefined, whatsappNumber, check.remaining);
-                    if (nudge) {
-                        extras += textoNudge(nudge, resumoUso(undefined, whatsappNumber));
-                        marcarNudge(undefined, whatsappNumber, nudge);
-                    }
-                } else {
-                    if (deveTransicao(undefined, whatsappNumber)) {
-                        await sendHumanLike(sock, sender, textoTransicao(resumoUso(undefined, whatsappNumber)), msg);
-                        marcarTransicao(undefined, whatsappNumber);
-                    }
-                    const degCount = contarDegradado(undefined, whatsappNumber);
-                    if (degCount % 3 === 0) {
-                        extras += textoPitch(degCount, resumoUso(undefined, whatsappNumber));
-                    }
-                }
-            }
+            // Persuasão e upsell VIP desativados
+            const extras = '';
 
             // Adiciona a resposta do bot ao histórico (sem o marcador de imagem ou separador interno)
             history.push({ role: 'assistant', content: cleanResponse.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n') });

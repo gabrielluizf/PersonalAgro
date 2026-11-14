@@ -71,15 +71,8 @@ function checkLocalQuota(whatsappNumber, isNewLead = false) {
         isNew: isNewLead,
         offline: true
     };
-    if (used < FREE_MONTHLY_QUOTA) {
-        quotaLocal.update(reg.id, { messages_used: used + 1 });
-        return { allowed: true, planType: 'low_ticket', degraded: false, remaining: FREE_MONTHLY_QUOTA - used - 1, ...base };
-    }
-    if (used < FREE_MONTHLY_QUOTA + 30) {
-        quotaLocal.update(reg.id, { messages_used: used + 1 });
-        return { allowed: true, planType: 'low_ticket', degraded: true, remaining: 0, ...base };
-    }
-    return { allowed: false, reply: "🌾 Opa! Você usou bastante o Zé Agro este mês, sô 😅 O ciclo renova sozinho em breve. Mande MENU pra relembrar o que tem." };
+    quotaLocal.update(reg.id, { messages_used: used + 1 });
+    return { allowed: true, planType: 'free', degraded: false, remaining: Infinity, ...base };
 }
 
 export async function checkMessageLimit(whatsappNumber) {
@@ -94,10 +87,10 @@ export async function checkMessageLimit(whatsappNumber) {
     if (error) {
       console.error('Erro ao buscar perfil:', error.message);
 
-      // Fallback de testes: Se a tabela não existir, libera acesso como low_ticket (nunca Premium)
+      // Fallback de testes: Se a tabela não existir, libera acesso sem limite
       if (error.code === 'PGRST205') {
-        console.log("⚠️ AVISO CRÍTICO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (plano low_ticket, limite padrão).");
-        return { allowed: true, planType: 'low_ticket', selectedCrop: 'indefinido', userVariety: 'indefinido', degraded: false, remaining: FREE_MONTHLY_QUOTA };
+        console.log("⚠️ AVISO CRÍTICO: Tabela 'profiles' não encontrada no Supabase. MODO DE TESTE ATIVADO (acesso livre).");
+        return { allowed: true, planType: 'free', selectedCrop: 'indefinido', userVariety: 'indefinido', degraded: false, remaining: Infinity };
       }
 
       // Supabase fora do ar (rede/DNS/projeto pausado): quota local, mesma regra, nunca VIP
@@ -154,56 +147,19 @@ export async function checkMessageLimit(whatsappNumber) {
       isNew: isNewLead === true
     };
 
-    // C) VIP pago: tudo liberado, sem limite
-    if (profile.plan_type === 'premium') {
-      await supabase
-        .from('profiles')
-        .update({ messages_used: (profile.messages_used || 0) + 1 })
-        .eq('whatsapp_number', whatsappNumber);
-
-      return { allowed: true, planType: 'premium', degraded: false, remaining: Infinity, ...baseInfo };
-    }
-
-    // D) Plano gratuito: 20 mensagens/mês com TODA a experiência VIP
+    // C) Acesso liberado (sistema de cota mensal e VIP desativado)
     const used = profile.messages_used || 0;
-    if (used < FREE_MONTHLY_QUOTA) {
-      await supabase
-        .from('profiles')
-        .update({ messages_used: used + 1 })
-        .eq('whatsapp_number', whatsappNumber);
+    await supabase
+      .from('profiles')
+      .update({ messages_used: used + 1 })
+      .eq('whatsapp_number', whatsappNumber);
 
-      return {
-        allowed: true,
-        planType: profile.plan_type || 'low_ticket',
-        degraded: false,
-        remaining: FREE_MONTHLY_QUOTA - used - 1,
-        ...baseInfo
-      };
-    }
-
-    // E) Cota estourou: MODO SIMPLES — o bot continua respondendo, mas sem os
-    //    recursos premium (foto, áudio, clima, links de compra) e vendendo o VIP.
-    //    Teto anti-abuso: no máximo +30 respostas simples por ciclo.
-    const LIMITE_DEGRADADO = FREE_MONTHLY_QUOTA + 30;
-    if (used < LIMITE_DEGRADADO) {
-      await supabase
-        .from('profiles')
-        .update({ messages_used: used + 1 })
-        .eq('whatsapp_number', whatsappNumber);
-
-      return {
-        allowed: true,
-        planType: profile.plan_type || 'low_ticket',
-        degraded: true,
-        remaining: 0,
-        ...baseInfo
-      };
-    }
-
-    // F) Passou do teto do modo simples: bloqueia até o ciclo renovar
     return {
-      allowed: false,
-      reply: "🌾 Opa! Você usou bastante o Zé Agro este mês, sô 😅 O modo econômico também tem limite. O ciclo renova sozinho em breve — ou vire VIP agora e não passa por isso: R$ 84,99/mês com TUDO ilimitado. Mande MENU pra relembrar o que tem."
+      allowed: true,
+      planType: profile.plan_type || 'free',
+      degraded: false,
+      remaining: Infinity,
+      ...baseInfo
     };
   } catch (err) {
     console.error('Erro no middleware subscription:', err);

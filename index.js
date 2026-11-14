@@ -3,7 +3,6 @@ import { startServer } from './src/server.js';
 import { connectToWhatsApp } from './src/services/whatsapp.js';
 import { startBroadcast } from './src/services/broadcast.js';
 import { startBackup } from './src/services/backup.js';
-import { startCobranca } from './src/services/cobranca.js';
 
 // Em produção com PM2, sair com código 1 garante reinício limpo do processo
 process.on('uncaughtException', (err) => {
@@ -20,4 +19,3 @@ startServer();
 connectToWhatsApp();
 startBroadcast();
 startBackup();
-startCobranca();

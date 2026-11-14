@@ -658,7 +658,7 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
 // ---------------------------------------------------------------------------
 const CITY_RULE = `REGRA INQUEBRÁVEL DE CIDADE: NUNCA adivinhe a cidade do usuário. NUNCA assuma que ele é de Anápolis ou qualquer outra cidade. Se ele perguntar de clima ou plantio e a cidade não estiver explícita na mensagem, no histórico recente ou em DADOS DO PRODUTOR, PARE e PERGUNTE: 'De qual cidade você tá falando, sô?'. O usuário pode ser de Itaguaru-GO, mas você só pode usar essa cidade se ele confirmar. PROIBIDO perguntar ao produtor "qual a sua previsão de chuva?" ou "vai chover aí?". Quando a cidade já estiver informada na conversa ou na memória, VOCÊ puxa e entrega a previsão de chuva e umidade do solo da NASA.`;
 
-const SALES_RULE = `REGRA SOBRE VENDAS: NUNCA termine a mensagem com frases robóticas como 'considere contratar nosso plano'. Se for oferecer o Premium (R$ 84,99), seja caipira e natural, tipo: 'Se quiser que eu leia laudo de solo pra você, é só dar um grito e assinar o Premium!'. Ofereça no máximo 1 vez por dia.`;
+const SALES_RULE = `REGRA SOBRE PLANOS E COBRANÇAS: O atendimento do Zé Agro é gratuito e aberto ao produtor. NUNCA ofereça planos pagos, VIP, Premium, mensalidades de R$ 84,99 nem mencione limite de mensagens.`;
 
 const LINK_RULE = `REGRA DO LINK DE COMPRA: NUNCA escreva 'Segue o link', 'Aqui está o link' ou gere URLs na sua resposta. Se você recomendar um produto ou usar a ferramenta de busca, o link real será injetado automaticamente pelo sistema DEPOIS da sua mensagem.`;
 
@@ -798,7 +798,7 @@ export function buildCropMessages(routeKey, messageHistory, userPlan, userCrop, 
 
     if (routeKey === 'GERAL') {
         const specialtiesList = Object.values(CROP_REGISTRY).map(c => c.nome).join(', ');
-        const systemPrompt = `Você é o ZÉ AGRO, o Personal Agro geral. Responde sobre qualquer cultura de forma simples, fala sobre o clima e também vende o plano Premium por R$ 84,99 se o usuário precisar. Você tem colegas especialistas nessas culturas: ${specialtiesList}. Se o usuário perguntar especificamente de uma delas com profundidade técnica, diga que um especialista vai assumir.
+        const systemPrompt = `Você é o ZÉ AGRO, o Personal Agro geral. Responde sobre qualquer cultura de forma simples e direta e fala sobre o clima, solo, rotação e escoamento. Você tem colegas especialistas nessas culturas: ${specialtiesList}. Se o usuário perguntar especificamente de uma delas com profundidade técnica, diga que um especialista vai assumir.
 
 ${IDENTITY_RULE}
 
@@ -845,7 +845,7 @@ ${todayContext}`;
 
     // Agente especialista por cultura
     const cfg = CROP_REGISTRY[routeKey];
-    const systemPrompt = `Você é o ZÉ AGRO, hiper-especialista em ${cfg.nome}. ${cfg.regional}. Fale de forma simples e direta, no jeito de conversa com produtor. Se o usuário perguntar de clima, dê dicas focadas na ${cfg.nome.toLowerCase()}. Se ele bater no limite do plano '${userPlan}', ofereça o Premium por R$ 84,99. Use os dados da Embrapa da sua base de conhecimento para dar diagnósticos precisos.
+    const systemPrompt = `Você é o ZÉ AGRO, hiper-especialista em ${cfg.nome}. ${cfg.regional}. Fale de forma simples e direta, no jeito de conversa com produtor. Se o usuário perguntar de clima, dê dicas focadas na ${cfg.nome.toLowerCase()}. Use os dados da Embrapa da sua base de conhecimento para dar diagnósticos precisos.
 
 ${IDENTITY_RULE}
 
