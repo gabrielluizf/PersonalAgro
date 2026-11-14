@@ -3,7 +3,19 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
-import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, sanitizarSaidaGuardrail, limparTextoParaFala, buildCropMessages, interpretarMensagemRotacao } from '../src/services/ai.js';
+import {
+    detectarEstiloUsuario,
+    construirBlocoAdaptacaoFala,
+    verificarGuardrailInput,
+    sanitizarSaidaGuardrail,
+    limparTextoParaFala,
+    buildCropMessages,
+    interpretarMensagemRotacao,
+    detectarIntencaoNatural,
+    PERGUNTA_ROTACAO_RE,
+    extrairContextoRotacaoPergunta,
+    executarRotacaoNasaERegistrar
+} from '../src/services/ai.js';
 import { atualizarPerfilLocal, limparPerfilLocal } from '../src/middlewares/subscription.js';
 import { splitMessage } from '../src/services/whatsapp.js';
 import { classificarErro, provedoresConfig } from '../src/services/provedores.js';
@@ -313,7 +325,46 @@ async function runTests() {
     assert.equal(geminiCfg.models.main, 'gemini-2.5-flash');
     assert.equal(geminiCfg.models.format, 'gemini-2.5-flash');
 
-    console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
+    // 12. Linguagem natural do produtor (zero comandos / zero termos técnicos)
+    assert.equal(detectarIntencaoNatural('como é que funciona isso?')?.tipo, 'ajuda');
+    assert.equal(detectarIntencaoNatural('Não sei mexer nisso aqui não, o que você faz?')?.tipo, 'ajuda');
+    assert.equal(detectarIntencaoNatural('me ajuda')?.tipo, 'ajuda');
+    assert.equal(detectarIntencaoNatural('MENU')?.tipo, 'ajuda');
+    assert.equal(detectarIntencaoNatural('me manda o tempo todo dia de manhã')?.tipo, 'quero_aviso');
+    assert.equal(detectarIntencaoNatural('quero receber previsão cedo')?.tipo, 'quero_aviso');
+    assert.equal(detectarIntencaoNatural('para de mandar o aviso de manhã')?.tipo, 'parar_aviso');
+    assert.deepEqual(detectarIntencaoNatural('me manda a planilha do caderno dos últimos 15 dias'), { tipo: 'exportar_csv', dias: 15 });
+    assert.equal(detectarIntencaoNatural('monta um resumo pra eu levar no agrônomo')?.tipo, 'falar_com_tecnico');
+    assert.equal(detectarIntencaoNatural('apaga tudo que tem meu aí')?.tipo, 'apagar_dados');
+    assert.equal(detectarIntencaoNatural('como faço pra assinar o plano pago?')?.tipo, 'quero_vip');
+
+    // Não pode roubar perguntas agronômicas comuns com falsos positivos
+    assert.equal(detectarIntencaoNatural('vai chover amanhã cedo em Itaguaru?'), null);
+    assert.equal(detectarIntencaoNatural('me ajuda com lagarta no milho'), null);
+    assert.equal(detectarIntencaoNatural('preciso de ajuda pra plantar feijão'), null);
+    assert.equal(detectarIntencaoNatural('pode me explicar o que é ferrugem asiática?'), null);
+
+    // Expressões naturais da roça para próxima cultura, terra cansada, chão seco e venda sem dizer "rotação" nem "escoamento"
+    const fraseTerraCansada = 'Tirei a soja em Jataí e minha terra tá cansada, o que eu jogo na terra agora?';
+    assert.ok(PERGUNTA_ROTACAO_RE.test(fraseTerraCansada.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    const ctxCansada = extrairContextoRotacaoPergunta(fraseTerraCansada, 'Rio Verde', 'indefinido');
+    assert.deepEqual(ctxCansada, { cidade: 'Jataí', culturaAnterior: 'soja', prioridade: 'solo' });
+
+    const fraseVenda = 'Colhi feijão em Cristalina, pra quem eu vendo se plantar outra coisa?';
+    assert.ok(PERGUNTA_ROTACAO_RE.test(fraseVenda.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    const ctxVenda = extrairContextoRotacaoPergunta(fraseVenda, null, 'indefinido');
+    assert.deepEqual(ctxVenda, { cidade: 'Cristalina', culturaAnterior: 'feijao', prioridade: 'escoamento' });
+
+    const fraseChaoSeco = 'O chão tá seco demais aqui em Rio Verde depois do milho, o que aguenta sem chuva?';
+    assert.ok(PERGUNTA_ROTACAO_RE.test(fraseChaoSeco.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    const ctxSeco = extrairContextoRotacaoPergunta(fraseChaoSeco, null, 'indefinido');
+    assert.deepEqual(ctxSeco, { cidade: 'Rio Verde', culturaAnterior: 'milho', prioridade: 'agua' });
+
+    const execNatural = await executarRotacaoNasaERegistrar({ ...ctxSeco, whatsappNumber: null, registrarUso: false });
+    assert.ok(execNatural.texto.includes('Rio Verde'));
+    assert.ok(execNatural.resultado.ranking.length >= 2);
+
+    console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, linguagem natural, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }
 
 runTests().catch((err) => {

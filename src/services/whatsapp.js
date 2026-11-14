@@ -13,7 +13,7 @@ import { gerarOuReusarPix, intencaoAtiva } from './cobranca.js';
 import { extrairEmail, validarCpf } from './pagamentos.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
-import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao } from './ai.js';
+import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao, detectarIntencaoNatural } from './ai.js';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp } from './rotation.js';
 import { registrarSinalAnonimo } from './communitySignals.js';
 
@@ -130,6 +130,127 @@ function caminhoCsvCaderno(numero) {
     // Higieniza: nome do arquivo só com dígitos (JID nunca deve virar path).
     const seguro = String(numero || 'usuario').replace(/\D/g, '') || 'usuario';
     return path.join(tmpDir, `caderno_${seguro}.csv`);
+}
+
+async function atenderIntencaoNatural(intencao, { sock, sender, msg, whatsappNumber }) {
+    if (!intencao || !intencao.tipo) return false;
+    const { tipo } = intencao;
+
+    if (tipo === 'ajuda') {
+        console.log(`Ajuda natural solicitada por ${whatsappNumber}`);
+        const menu = `🌾 *ZÉ AGRO — COMO CONVERSAR COMIGO*
+
+Fica tranquilo: aqui *você não precisa decorar nenhum comando nem palavra difícil*. É só conversar comigo normal, do jeito que você fala na roça — pode mandar *ÁUDIO* 🎙️ ou *TEXTO* 💬!
+
+Olha exemplos do que você pode me falar ou perguntar:
+
+📸 *Planta ou criação doente:* só mandar uma *FOTO* da folha, do pasto ou do animal que eu olho na hora.
+🌱 *O que plantar agora e terra cansada:* _"Tirei a soja, o que eu planto agora?"_ ou _"Minha terra tá seca e fraca, o que aguenta?"_
+🚚 *Onde vender a produção:* _"Pra quem eu vendo mandioca aqui perto?"_ ou _"Quem compra milho na minha região?"_
+🌦️ *Chuva e lua boa pra plantar:* _"Vai chover essa semana em Itaguaru?"_
+💰 *Preço do dia (CEASA) e insumos:* _"Quanto tá a caixa do tomate?"_ ou _"Quanto tá o óleo de neem?"_
+📓 *Anotar gastos e lembretes:* _"Anota que gastei 300 reais de diesel"_ ou _"Me lembra amanhã cedo de vacinar os bezerros"_
+🌅 *Receber o tempo todo dia cedo:* só falar _"Me manda o tempo todo dia de manhã"_ (ou _"Para de mandar aviso"_ quando não quiser mais).
+🧑‍🌾 *Levar no agrônomo/Emater:* só pedir _"Monta um resumo pra eu levar no técnico"_.
+📊 *Baixar tuas anotações:* só pedir _"Me manda a planilha do caderno"_.
+
+Você tem *20 conversas grátis todo mês* com tudo liberado. Agora me diz aí: *o que tá precisando olhar na tua terra hoje?* 🤝`;
+        await sendHumanLike(sock, sender, menu, msg);
+        return true;
+    }
+
+    if (tipo === 'apagar_dados') {
+        console.log(`🗑️ Autoatendimento LGPD: apagando dados de ${whatsappNumber}`);
+        try {
+            await apagarPerfil(whatsappNumber);
+        } catch (e) {
+            console.error('Falha ao apagar perfil:', e.message);
+        }
+        try {
+            apagarDadosLocais(whatsappNumber);
+        } catch (e) {
+            console.error('Falha ao apagar dados locais:', e.message);
+        }
+        userSessions.delete(whatsappNumber);
+        await sendHumanLike(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg);
+        return true;
+    }
+
+    if (tipo === 'falar_com_tecnico') {
+        const resumo = resumoParaTecnico(userSessions.get(whatsappNumber));
+        try {
+            await salvarNota(whatsappNumber, 'Pediu resumo técnico para levar a agrônomo/veterinário/Emater.');
+        } catch {}
+        if (!resumo) {
+            await sendHumanLike(sock, sender, 'Fechado. Me conta rapidinho o que tá acontecendo (cultura ou criação, sintoma e quando começou) que eu monto um resumo certinho pra você levar ao agrônomo, veterinário ou Emater.', msg);
+            return true;
+        }
+        await sendHumanLike(sock, sender, resumo, msg);
+        return true;
+    }
+
+    if (tipo === 'quero_vip') {
+        marcarQueroVip(undefined, whatsappNumber);
+        const temPixAuto = !!process.env.MP_ACCESS_TOKEN;
+        let respostaVip = `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n`;
+        let temOpcao = false;
+        if (temPixAuto) {
+            respostaVip += `\n📧 Me manda teu *e-mail* que eu gero teu *Pix copia e cola* na hora. Pagou, liberou sozinho. 🤝`;
+            temOpcao = true;
+        }
+        try {
+            const mp = await obterLinkPagamento(whatsappNumber);
+            if (mp?.link) {
+                respostaVip += `\n\n💳 Prefere cartão? Paga aqui:\n${mp.link}`;
+                temOpcao = true;
+            }
+        } catch {}
+        const pix = process.env.PIX_CHAVE;
+        if (pix && !temPixAuto) {
+            respostaVip += `\n\n🔑 Ou Pix direto: ${pix}\n\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`;
+            temOpcao = true;
+        }
+        if (!temOpcao) {
+            respostaVip += `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
+        }
+        await sendHumanLike(sock, sender, respostaVip, msg);
+        return true;
+    }
+
+    if (tipo === 'quero_aviso' || tipo === 'parar_aviso') {
+        const ativando = tipo === 'quero_aviso';
+        await setProactiveOptin(whatsappNumber, ativando);
+        console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
+        const resposta = ativando
+            ? "Fechou! 🌅 Vou te mandar o resumo do tempo toda manhã às 6h, com dica pra tua lavoura. Se eu ainda não souber tua cidade, me fala de onde você tá que eu guardo! (Se um dia quiser parar, é só falar 'para de mandar o aviso de manhã'.)"
+            : "Tranquilo, parei os avisos! 👍 Se mudar de ideia é só me pedir 'me manda o tempo todo dia de manhã' que eu volto a enviar.";
+        await sendHumanLike(sock, sender, resposta, msg);
+        return true;
+    }
+
+    if (tipo === 'exportar_csv') {
+        const dias = Math.max(1, Math.min(90, Number(intencao.dias) || 30));
+        const registros = listarRegistros(undefined, whatsappNumber, dias);
+        if (registros.length === 0) {
+            await sendHumanLike(sock, sender, '📓 Teu caderno tá vazio nesse período. Pode mandar um áudio ou texto falando _"anota aí que abasteci 40 litros de diesel no trator"_ que eu já guardo pra você.', msg);
+            return true;
+        }
+        const csvPath = caminhoCsvCaderno(whatsappNumber);
+        fs.writeFileSync(csvPath, registrosParaCSV(registros), 'utf-8');
+        try {
+            await sock.sendMessage(sender, {
+                document: fs.readFileSync(csvPath),
+                mimetype: 'text/csv',
+                fileName: `caderno_ze_agro_${dias}d.csv`,
+                caption: `📓 Teu caderno dos últimos ${dias} dias (${registros.length} registros).`
+            }, { quoted: msg });
+        } finally {
+            safeUnlink(csvPath);
+        }
+        return true;
+    }
+
+    return false;
 }
 
 function arquivarSessaoExpirada() {
@@ -313,93 +434,9 @@ export async function connectToWhatsApp() {
                 }
             }
 
-            const comando = rawText.toUpperCase();
-            if (['QUERO AVISO', 'PARAR AVISO', 'MENU', 'AJUDA', 'APAGAR MEUS DADOS', 'FALAR COM TECNICO', 'QUERO VIP'].includes(comando)) {
-                if (comando === 'MENU' || comando === 'AJUDA') {
-                    console.log(`Menu solicitado por ${whatsappNumber}`);
-                    const menu = `🌾 ZÉ AGRO — TEU PARCEIRO DO CAMPO
-📸 Manda FOTO de planta doente ou animal ferido que eu analiso
-🎙️ Manda ÁUDIO falando que eu te entendo e respondo em áudio
-🌦️ Clima 7 dias e lua pra plantar: "vai chover amanhã em Itaguaru?"
-🛰️ Rotação NASA + Escoamento: "colhi soja em Rio Verde, o que planto agora?" ou mande ROTACAO
-💰 Cotação CEASA de hoje: "quanto tá o tomate?"
-🐄 Gado de corte e leite: carrapato, pastagem, ordenha, raças
-💳 Crédito Pronaf: te explico as linhas e o que o banco pede
-🛒 Produto com link de compra: "quanto tá o óleo de neem?"
-📓 Caderno de campo: "registra que abasteci..." • "meu resumo" • EXPORTAR CSV
-⏰ Lembretes: "me lembra de..." • MEUS LEMBRETES
-💵 Contas e safra: "calcula minha margem" • "conta luz..." • "relação de troca"
-🌅 Aviso do tempo toda manhã às 6h: mande QUERO AVISO
-🧑‍🌾 Resumo técnico: FALAR COM TECNICO
-🔒 Privacidade: APAGAR MEUS DADOS apaga tudo
-💎 VIP R$ 84,99/mês: tudo isso ILIMITADO — manda QUERO VIP
-
-20 consultas grátis por mês, com tudo liberado. Agora me conta: o que tá pegando aí?`;
-                    await sendHumanLike(sock, sender, menu, msg);
-                    return;
-                }
-                if (comando === 'APAGAR MEUS DADOS') {
-                    console.log(`🗑️ Autoatendimento LGPD: apagando dados de ${whatsappNumber}`);
-                    try {
-                        await apagarPerfil(whatsappNumber);
-                    } catch (e) {
-                        console.error('Falha ao apagar perfil:', e.message);
-                    }
-                    try {
-                        apagarDadosLocais(whatsappNumber);
-                    } catch (e) {
-                        console.error('Falha ao apagar dados locais:', e.message);
-                    }
-                    userSessions.delete(whatsappNumber);
-                    await sendHumanLike(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg);
-                    return;
-                }
-                if (comando === 'FALAR COM TECNICO') {
-                    const resumo = resumoParaTecnico(userSessions.get(whatsappNumber));
-                    try {
-                        await salvarNota(whatsappNumber, 'Pediu resumo técnico para levar a agrônomo/veterinário/Emater.');
-                    } catch {}
-                    if (!resumo) {
-                        await sendHumanLike(sock, sender, 'Fechado. Me conta rapidinho o que tá acontecendo (cultura/animal, sintoma e quando começou) que eu monto um resumo técnico pra você levar ao agrônomo, veterinário ou Emater.', msg);
-                        return;
-                    }
-                    await sendHumanLike(sock, sender, resumo, msg);
-                    return;
-                }
-                if (comando === 'QUERO VIP') {
-                    marcarQueroVip(undefined, whatsappNumber);
-                    const temPixAuto = !!process.env.MP_ACCESS_TOKEN;
-                    let respostaVip = `💎 *VIP Zé Agro — R$ 84,99/mês*\nTudo ilimitado: foto, áudio, clima, CEASA, caderno, lembretes.\n`;
-                    let temOpcao = false;
-                    if (temPixAuto) {
-                        respostaVip += `\n📧 Me manda teu *e-mail* que eu gero teu *Pix copia e cola* na hora. Pagou, liberou sozinho. 🤝`;
-                        temOpcao = true;
-                    }
-                    try {
-                        const mp = await obterLinkPagamento(whatsappNumber);
-                        if (mp?.link) {
-                            respostaVip += `\n\n💳 Prefere cartão? Paga aqui:\n${mp.link}`;
-                            temOpcao = true;
-                        }
-                    } catch {}
-                    const pix = process.env.PIX_CHAVE;
-                    if (pix && !temPixAuto) {
-                        respostaVip += `\n\n🔑 Ou Pix direto: ${pix}\n\nPagou? Manda "paguei" ou o comprovante que eu libero. 🤝`;
-                        temOpcao = true;
-                    }
-                    if (!temOpcao) {
-                        respostaVip += `\nMe confirma aqui que eu te mando a chave de pagamento. 🤝`;
-                    }
-                    await sendHumanLike(sock, sender, respostaVip, msg);
-                    return;
-                }
-                const ativando = comando === 'QUERO AVISO';
-                await setProactiveOptin(whatsappNumber, ativando);
-                console.log(`Opt-in de avisos (${ativando}) para ${whatsappNumber}`);
-                const resposta = ativando
-                    ? "Fechou! 🌅 Vou te mandar o resumo do tempo toda manhã às 6h, com dica pra tua lavoura. Se eu ainda não souber tua cidade, me fala de onde você tá que eu guardo!"
-                    : "Tranquilo, parei os avisos! 👍 Se mudar de ideia é só mandar QUERO AVISO de novo.";
-                await sendHumanLike(sock, sender, resposta, msg);
+            const intencaoTexto = detectarIntencaoNatural(rawText);
+            if (intencaoTexto && intencaoTexto.tipo !== 'exportar_csv') {
+                await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber });
                 return;
             }
 
@@ -416,50 +453,29 @@ export async function connectToWhatsApp() {
             await sock.sendMessage(sender, { text: replyBloqueio }, { quoted: msg });
         } else {
             // Exportação do caderno em CSV (conta como mensagem, fora da IA)
-            if (comando.startsWith('EXPORTAR CSV')) {
-                const diasMatch = comando.match(/(\d{1,3})/);
-                const dias = diasMatch ? Math.max(1, Math.min(90, Number(diasMatch[1]))) : 30;
-                const registros = listarRegistros(undefined, whatsappNumber, dias);
-                if (registros.length === 0) {
-                    await sendHumanLike(sock, sender, '📓 Teu caderno tá vazio nesse período. Manda "registra: abasteci 40 litros de diesel no trator" que eu anoto.', msg);
-                    return;
-                }
-                const csvPath = caminhoCsvCaderno(whatsappNumber);
-                fs.writeFileSync(csvPath, registrosParaCSV(registros), 'utf-8');
-                try {
-                    await sock.sendMessage(sender, {
-                        document: fs.readFileSync(csvPath),
-                        mimetype: 'text/csv',
-                        fileName: `caderno_ze_agro_${dias}d.csv`,
-                        caption: `📓 Teu caderno dos últimos ${dias} dias (${registros.length} registros).`
-                    }, { quoted: msg });
-                } finally {
-                    safeUnlink(csvPath);
-                }
+            if (intencaoTexto?.tipo === 'exportar_csv') {
+                await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber });
                 return;
             }
             // Lead novo: boas-vindas do Zé Agro antes de responder o que ele pediu
             if (check.isNew) {
                 console.log(`🎉 Novo lead: ${whatsappNumber} — enviando boas-vindas`);
-                const boasVindas = `Opa, firmeza! 🌾 Eu sou o *Zé Agro*, teu agrônomo de bolso — e olha o que eu faço por você direto aqui no zap:
+                const boasVindas = `Opa, firmeza! 🌾 Eu sou o *Zé Agro*, teu parceiro de lavoura direto aqui no zap!
 
-📸 *Manda uma FOTO* da planta doente → eu digo o que é e como resolver
-🎙️ *Manda um ÁUDIO* → eu te escuto e te respondo falando
-🌦️ *Clima com 7 dias de previsão* + a fase da lua certa pra plantar
-🛰️ *Rotação NASA + Escoamento*: "colhi soja em Rio Verde, o que planto agora?" ou mande ROTACAO
-💰 *Preço da CEASA* na hora: "quanto tá o tomate?"
-🐄 *Gado de corte e leite*: carrapato, pastagem, ordenha, raças
-💳 *Crédito Pronaf*: te explico as linhas e o que o banco pede
-🛒 *Acho o produto* que você precisa com link de compra
-📓 *Caderno, lembretes e contas*: registra operação, cria lembrete e calcula margem
-🌅 *Aviso matinal* com o tempo do teu lado: mande QUERO AVISO
+Comigo *você não precisa decorar nenhum comando nem palavra difícil* — pode mandar *ÁUDIO* 🎙️ falando normal ou escrever do teu jeito que eu te entendo:
 
-Tudo isso com *20 consultas grátis por mês*, com tudo liberado. Passou disso eu continuo te ajudando no modo básico — ou vira *VIP* (R$ 84,99/mês) e não passa perrengue.
+📸 *Manda uma FOTO* da planta doente ou animal ferido → eu digo o que é e como resolver
+🎙️ *Manda um ÁUDIO* → eu te escuto e respondo em áudio também
+🌱 *Não sabe o que plantar depois da colheita?* → fala _"tirei a soja em Rio Verde, o que eu planto agora?"_ ou _"minha terra tá cansada e seca, o que aguenta?"_
+🚚 *Quer saber pra quem vender?* → pergunta _"pra quem eu vendo mandioca aqui perto?"_
+🌦️ *Previsão de chuva e lua boa* → _"vai chover essa semana em Itaguaru?"_
+💰 *Preço da CEASA e insumos* → _"quanto tá o tomate hoje?"_ ou _"onde acho óleo de neem?"_
+🐄 *Gado de corte e leite, crédito Pronaf, gastos e lembretes* → só pedir normal, tipo _"anota 300 reais de diesel"_ ou _"me avisa do tempo todo dia cedo"_
 
-Manda *MENU* quando quiser rever tudo.
-(Seu número fica só pra te identificar aqui — pra apagar tudo é só mandar APAGAR MEUS DADOS.)
+Você tem *20 conversas grátis todo mês* com tudo liberado. Se em algum momento bater dúvida de como mexer, é só falar *"como é que funciona isso?"*.
+(Seu número fica só pra te identificar aqui; se um dia quiser apagar tudo teu, basta pedir _"apaga meus dados"_.)
 
-Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
+Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                 await sendHumanLike(sock, sender, boasVindas, msg);
             }
             // Permitido: repassa para a IA
@@ -553,6 +569,11 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                 }
                 console.log(`Áudio transcrito: "${textContext}"`);
                 try { registrarUsoRecurso(undefined, whatsappNumber, 'audio'); } catch {}
+                const intencaoAudio = detectarIntencaoNatural(textContext);
+                if (intencaoAudio) {
+                    await atenderIntencaoNatural(intencaoAudio, { sock, sender, msg, whatsappNumber });
+                    return;
+                }
             } else {
                 return; // Ignora outros tipos
             }
@@ -604,7 +625,7 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                             planoEscolhido: r.ranking?.[0]?.titulo
                         });
                     } catch {}
-                    respostaRotacao = `${formatarRotacaoWhatsApp(r)}\n\nQuer mudar cidade, colheita ou prioridade? Ex: *ROTACAO Jataí milho escoamento*`;
+                    respostaRotacao = `${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
                 }
 
                 history.push({ role: 'assistant', content: respostaRotacao });

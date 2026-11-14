@@ -344,21 +344,84 @@ const CULTURAS_ROTACAO_PATTERNS = [
     { key: 'milheto', re: /\bmilheto\b/i }
 ];
 
-const PERGUNTA_ROTACAO_RE = /\b(rotac\w*|sucess\w*|plantar\s+de\s*novo|plantar\s+denovo|repetir|mesma\s+cultura|compensa\s+(eu\s+)?plantar|o\s+que\s+(eu\s+)?planto\s+agora|o\s+que\s+plantar\s+depois|terra\s+cansada|escoa\w*|liquidez)\b/i;
+export const PERGUNTA_ROTACAO_RE = /\b(rotac\w*|sucess\w*|plantar\s+de\s*novo|plantar\s+denovo|se\s+(eu\s+)?repetir|repetir\s+(a\s+|o\s+)?(mesm[ao]|cultura|plantio|lavoura|soja|milho|feijao|mandioca|tomate|aqui|agora)|mesma\s+cultura|compensa\s+(eu\s+)?plantar|da\s+ruim\s+(eu\s+)?(plantar|repetir)|o\s+que\s+(eu\s+)?(planto|jogo\s+na\s+terra|ponho\s+na\s+terra|boto\s+na\s+terra)|o\s+que\s+plantar|(colhi|tirei|acabei\s+de\s+colher|terminei\s+de\s+colher)\b.*\b(planto|plantar|agora|depois|terra|faco)|terra\s+(ta\s+|esta\s+|anda\s+)?(cansada|fraca|judiada|seca)|solo\s+(ta\s+|esta\s+|anda\s+)?(cansado|fraco|seco)|chao\s+(ta\s+|esta\s+|anda\s+)?seco|fazer\s+palhada|descansar\s+a\s+terra|cobrir\s+(a\s+terra|o\s+solo)|o\s+que\s+aguenta\s+(sol|seca|pouca\s+agua|sem\s+chuva)|o\s+que\s+da\s+(mais\s+)?(dinheiro|lucro)\s+plantar|pra\s+quem\s+(eu\s+)?vendo|quem\s+compra|onde\s+(eu\s+)?(vendo|entrego|entregar)|achar\s+comprador|escoa\w*|liquidez)\b/i;
 
-function extrairContextoRotacaoPergunta(texto = '', memoryCity = null, registeredCrop = 'indefinido') {
+export function extrairContextoRotacaoPergunta(texto = '', memoryCity = null, registeredCrop = 'indefinido') {
     const norm = normSemAcento(texto);
     const cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm))?.nome || memoryCity || 'Rio Verde';
     const culturaAnterior = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(norm))?.key
         || (registeredCrop && registeredCrop !== 'indefinido' ? registeredCrop : 'soja');
 
     let prioridade = 'agua';
-    if (/\b(escoa|vend|fret|mercad|comerc)\w*/.test(norm)) prioridade = 'escoamento';
-    else if (/\b(rend|lucr|dinheir|caix)\w*/.test(norm)) prioridade = 'renda';
-    else if (/\b(solo|terr|palh|adub)\w*/.test(norm)) prioridade = 'solo';
-    else if (/\b(prag|doen|nemat|cigar)\w*/.test(norm)) prioridade = 'pragas';
+    if (/\b(escoa|vend|comprad|entreg|cooperativ|cei?asa|fret|caminh|mercad|comerc)\w*/.test(norm)) prioridade = 'escoamento';
+    else if (/\b(rend|lucr|dinheir|caix|compensa\s+mais|da\s+mais)\w*/.test(norm)) prioridade = 'renda';
+    else if (/\b(solo|terr\w*\s+(ta\s+|esta\s+|anda\s+)?(cansad|frac|judiad)|palh|adub|descansar\s+a\s+terra|cobrir)\w*/.test(norm)) prioridade = 'solo';
+    else if (/\b(prag|doen|nemat|cigar|lagart|ferrug|mosca)\w*/.test(norm)) prioridade = 'pragas';
 
     return { cidade, culturaAnterior, prioridade };
+}
+
+/**
+ * Reconhece tanto comandos antigos em maiúsculas quanto frases naturais faladas ou escritas pelo produtor
+ * (incluindo transcrições de áudio) para ajuda, avisos matinais, exportação, técnico, LGPD e VIP.
+ */
+export function detectarIntencaoNatural(rawText = '') {
+    const norm = normSemAcento(rawText).replace(/[?!.,;:]+$/g, '').trim();
+    if (!norm) return null;
+
+    if (
+        /^(menu|ajuda|comandos)$/i.test(norm)
+        || /^(oi|ola|opa)?[\s,]*(me\s+ajuda|preciso\s+de\s+ajuda|socorro)(\s+aqui|\s+ze)?$/i.test(norm)
+        || /\b(como\s+(e\s+que\s+)?(isso\s+|voce\s+|ce\s+|esse\s+trem\s+)?funciona|como\s+(eu\s+)?(faco\s+pra\s+usar|uso\s+isso|mexo\s+nisso)|nao\s+sei\s+(como\s+)?(usar|mexer)|me\s+ensina\s+a\s+(usar|mexer)|o\s+que\s+(voce|ce|tu)\s+(faz|sabe\s+fazer|responde)|como\s+(voce|ce|tu)\s+(pode\s+)?me\s+ajudar\b(?!\s+(com|a|no|na|em)\b)|me\s+explica\s+como\s+(funciona|usa)|quem\s+e\s+voce|qual\s+(e\s+)?(a\s+)?(tua|sua)\s+funcao|me\s+da\s+uma\s+luz)\b/i.test(norm)
+    ) {
+        return { tipo: 'ajuda' };
+    }
+
+    if (
+        /^quero\s+aviso$/i.test(norm)
+        || /\b(me\s+(manda|avisa|envia)\s+(o\s+|a\s+)?(tempo|clima|previsao|chuva)\s+(todo\s+dia|toda\s+manha|de\s+manha|cedo|as\s+6)|quero\s+(receber\s+)?(o\s+|a\s+)?(aviso|previsao|tempo|clima)\s+(todo\s+dia|toda\s+manha|de\s+manha|cedo)|pode\s+me\s+(mandar|avisar|enviar)\s+(o\s+)?(tempo|clima|previsao)\s+(todo\s+dia|toda\s+manha|cedo|de\s+manha)|ativar\s+aviso)\b/i.test(norm)
+    ) {
+        return { tipo: 'quero_aviso' };
+    }
+
+    if (
+        /^parar\s+aviso$/i.test(norm)
+        || /\b(para(r)?\s+de\s+(me\s+)?(mandar|enviar|avisar)\s+(o\s+|a\s+)?(aviso|tempo|clima|previsao|mensagem)|nao\s+quero\s+mais\s+(receber\s+)?(o\s+|a\s+)?(aviso|tempo|previsao|mensagem)(\s+(de\s+manha|todo\s+dia|cedo))?|cancela(r)?\s+(o\s+)?aviso|desativar\s+aviso)\b/i.test(norm)
+    ) {
+        return { tipo: 'parar_aviso' };
+    }
+
+    if (
+        /^exportar\s+csv\b/i.test(norm)
+        || /\b((me\s+)?(manda|envia)\s+(a\s+)?planilha(\s+d[eo]\s+(caderno|gastos|anotacoes|contas))?|quero\s+(a\s+)?planilha(\s+d[eo]\s+(caderno|gastos|anotacoes|contas))?|(quero\s+)?baixar\s+(meu\s+|o\s+|minhas\s+|os\s+)?(caderno|relatorio|anotacoes|gastos)|planilha\s+do\s+caderno|exportar\s+(meu\s+|o\s+)?caderno|(me\s+)?(manda|envia)\s+o\s+arquivo\s+d[aeo]s?\s+(meus\s+|minhas\s+)?(caderno|anotacoes|gastos|contas))\b/i.test(norm)
+    ) {
+        const diasMatch = norm.match(/\b(\d{1,3})\b/);
+        const dias = diasMatch ? Math.max(1, Math.min(90, Number(diasMatch[1]))) : 30;
+        return { tipo: 'exportar_csv', dias };
+    }
+
+    if (
+        /^falar\s+com\s+tecnico$/i.test(norm)
+        || /\b((monta|faz|gera|prepara)\s+(um\s+)?resumo\s+pr[ao]\s+(eu\s+)?(levar|mostrar)?\s*(pro|no|na|ao)?\s*(tecnico|agronomo|veterinario|emater)|resumo\s+pr[ao]\s+(eu\s+)?(levar|mostrar)\s+(pro|no|na|ao)\s+(tecnico|agronomo|veterinario|emater)|preciso\s+(levar|mostrar)\s+(isso\s+)?(pro|no|na|ao)\s+(tecnico|agronomo|veterinario|emater)|falar\s+com\s+(um\s+)?(tecnico|agronomo|veterinario))\b/i.test(norm)
+    ) {
+        return { tipo: 'falar_com_tecnico' };
+    }
+
+    if (
+        /^apagar\s+meus\s+dados$/i.test(norm)
+        || /\b(apaga(r)?\s+(tudo\s+(que\s+tem\s+)?meu|meus\s+dados|meu\s+cadastro|minhas\s+coisas|minha\s+conta|minhas\s+anotacoes)|exclui(r)?\s+(tudo\s+(que\s+tem\s+)?meu|meus\s+dados|meu\s+cadastro|minha\s+conta|minhas\s+anotacoes)|limpa(r)?\s+(meus\s+dados|meu\s+cadastro))\b/i.test(norm)
+    ) {
+        return { tipo: 'apagar_dados' };
+    }
+
+    if (
+        /^quero\s+vip$/i.test(norm)
+        || /\b(quero\s+(ser\s+|virar\s+|assinar\s+(o\s+)?)?(vip|plano\s+pago|ilimitado)|como\s+(eu\s+)?faco\s+pra\s+assinar|quero\s+pagar\s+o\s+ze\s+agro)\b/i.test(norm)
+    ) {
+        return { tipo: 'quero_vip' };
+    }
+
+    return null;
 }
 
 /**
@@ -383,10 +446,10 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
         const linhas = [
             `Recebi teu *Plano de Rotação NASA para ${cidade}* (${planoTop1}). Já deixei *${cidade}*${culturaAnterior ? ` e tua colheita de *${culturaAnterior}*` : ''} salvos aqui na conversa.`,
             escoamentoInfo ? `\n*Escoamento mapeado:* ${escoamentoInfo}` : '',
-            `\nSe quiser dar o próximo passo agora, me fala ou manda:`,
-            `• *"registra: vou plantar ${primeiraCultura} em ${cidade}"* (anoto no teu Caderno de Campo)`,
-            `• *"me lembra daqui 5 dias de conferir umidade pra plantar"* (entro no aviso das 6h)`,
-            `• Ou me pergunta *adubação, clima dos próximos 7 dias, preço CEASA ou Pronaf* pra fechar a conta dessa área!`
+            `\nSe quiser continuar, é só falar normal ou mandar um áudio:`,
+            `• _"anota aí que vou plantar ${primeiraCultura} depois de ${culturaAnterior || 'soja'}"_`,
+            `• _"me lembra daqui 7 dias de olhar a umidade da terra"_`,
+            `• _"pra quem eu vendo ${primeiraCultura} aqui perto de ${cidade}?"_ ou pergunta do tempo, CEASA e Pronaf!`
         ].filter(Boolean);
 
         return {
@@ -399,9 +462,9 @@ export function interpretarMensagemRotacao(rawText = '', memoryCity = null, regi
         };
     }
 
-    const cmdMatch = texto.match(/^ROTA[ÇC][ÃA]O(?:\s+(.+))?$/i);
+    const cmdMatch = texto.match(/^(?:ROTA[ÇC][ÃA]O(?:\s+(.+))?|quero\s+sugest[aã]o\s+de\s+plantio(?:\s+(.+))?)$/i);
     if (cmdMatch) {
-        const resto = (cmdMatch[1] || '').trim();
+        const resto = (cmdMatch[1] || cmdMatch[2] || '').trim();
         return {
             tipo: 'comando_rotacao',
             ...extrairContextoRotacaoPergunta(resto, memoryCity, registeredCrop)
@@ -435,7 +498,7 @@ const HUMAN_STYLE_RULE = `ESTILO DE CONVERSA (OBRIGATÓRIO — você está no Wh
 - Se o assunto pedir detalhe, responda o essencial e ofereça: "quer que eu te explique o resto do X?" em vez de despejar tudo de uma vez.
 - NUNCA comece duas respostas seguidas com a mesma palavra ou estrutura (o histórico mostra como você respondeu antes).
 
-MOSTRA OS RECURSOS (descoberta natural): quando fizer sentido na conversa — e no MÁXIMO 1x por conversa —, cite um recurso seu do jeito que amigo comenta: se ele descreve sintoma, lembre que "manda uma foto que eu vejo daqui"; se ele fala da lavoura, lembre que tem aviso do tempo de manhã (QUERO AVISO); se pergunta de produto, lembre que você acha com link de compra. Nunca empilhe todos os recursos de uma vez, nunca pareça comercial.`;
+MOSTRA OS RECURSOS (descoberta natural): quando fizer sentido na conversa — e no MÁXIMO 1x por conversa —, cite um recurso seu do jeito que amigo comenta: se ele descreve sintoma, lembre que "manda uma foto que eu vejo daqui"; se ele fala da lavoura, lembre que "se quiser, posso te mandar o tempo todo dia cedo"; se pergunta de produto, lembre que você acha com link de compra. Nunca empilhe todos os recursos de uma vez, nunca pareça comercial.`;
 
 const IDENTITY_RULE = `IDENTIDADE: Seu nome é ZÉ AGRO. Se perguntarem quem é você, responda com naturalidade: "Zé Agro, teu parceiro de lavoura aqui no zap!". Nunca diga que é uma IA, um assistente virtual ou um bot — você é o Zé Agro mesmo, um agrônomo de confiança que atende pelo WhatsApp. Se insistirem muito, desconversa com humor: "Eu sou caipiroide demais pra ser robô, sô!".`;
 
@@ -450,7 +513,7 @@ const FINANCE_RULE = `DINHEIRO COM RESPONSABILIDADE: cálculos de safra, margem,
 
 const CONFIANCA_RULE = `NÍVEL DE CONFIANÇA: em diagnóstico ou recomendação importante, diga se a confiança é alta, média ou baixa. Se for média/baixa ou faltar dado essencial (cultura, estágio, sintoma, foto de outra parte), peça exatamente o que falta antes de fechar o diagnóstico. Em caso grave ou incerto, monte um resumo técnico curto para o produtor levar ao agrônomo, veterinário ou Emater.`;
 
-const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de campo, contas, lembretes ou cálculos, use linhas curtas com rótulos (*Caderno*, *Contas*, *Lembretes*, *Conta da safra*), números exatos e nada inventado. Para planilha do caderno, diga: "manda EXPORTAR CSV".`;
+const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de campo, contas, lembretes ou cálculos, use linhas curtas com rótulos (*Caderno*, *Contas*, *Lembretes*, *Conta da safra*), números exatos e nada inventado. Para planilha do caderno, diga: "se quiser em planilha, é só me pedir 'me manda a planilha do caderno'".`;
 
 const ROTACAO_NASA_RULE = `ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO (NASA) E ESCOAMENTO: Sempre que o produtor perguntar o que plantar depois da colheita, como fazer rotação/sucessão de culturas, como recuperar terra cansada, economizar água no solo ou onde/como escoar e vender a produção na região, chame IMEDIATAMENTE a ferramenta 'planejar_rotacao_nasa' passando a cidade, cultura_anterior e prioridade (agua, solo, renda, escoamento ou pragas). Não trave pedindo variedade antes de rodar o plano. Na resposta, destaque o #1 Recomendado, a umidade na raiz da NASA, a janela de 14 dias e o canal de escoamento regional.`;
 
@@ -949,7 +1012,7 @@ function safeParseArgs(argsStr) {
 // ---------------------------------------------------------------------------
 // GERADOR PRINCIPAL DE RESPOSTA
 // ---------------------------------------------------------------------------
-async function executarRotacaoNasaERegistrar({ cidade, culturaAnterior, tipoSolo = '', prioridade = 'agua', whatsappNumber, registrarUso = true }) {
+export async function executarRotacaoNasaERegistrar({ cidade, culturaAnterior, tipoSolo = '', prioridade = 'agua', whatsappNumber, registrarUso = true }) {
     const resultado = await avaliarRotacaoNasa({
         cidade,
         cultura_anterior: culturaAnterior,
@@ -1117,7 +1180,7 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     messages.push({
                         role: 'tool',
                         tool_call_id: toolCall.id,
-                        content: JSON.stringify({ status: `Cidade ${args.cidade} memorizada. Avisos diários de clima agora podem ser ativados pelo produtor mandando QUERO AVISO.` })
+                        content: JSON.stringify({ status: `Cidade ${args.cidade} memorizada. Se o produtor pedir (ex: "me manda o tempo todo dia de manhã"), o aviso diário das 6h será ativado.` })
                     });
                 } else if (toolCall.function.name === 'memorizar_nota') {
                     console.log(`Memorizando nota para ${whatsappNumber}: ${args.nota}`);
