@@ -353,12 +353,73 @@
       color: #fff;
     }
 
+    .map-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
     #map {
       width: 100%;
-      height: 270px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
+      height: 320px;
+      background: #e6efe6;
       z-index: 1;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 450;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      line-height: 1.35;
+      color: #163020;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      max-width: 240px;
+      pointer-events: none;
+    }
+
+    .map-legend-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .map-legend-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    .city-map-label {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      color: #123e22;
+      font-weight: 700;
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .city-map-label.active {
+      background: #123e22;
+      color: #ffffff;
+      border-color: #123e22;
     }
 
     /* Alert monoculture */
@@ -731,7 +792,10 @@
             <button type="button" class="layer-btn" data-layer="ndvi">🌱 NASA Vegetação (MODIS NDVI)</button>
             <button type="button" class="layer-btn" data-layer="smap">💧 NASA Umidade do Solo (SMAP)</button>
           </div>
-          <div id="map"></div>
+          <div class="map-wrap">
+            <div id="map"></div>
+            <div class="map-legend" id="mapLegend"></div>
+          </div>
         </section>
 
         <!-- BLOCO 4: MONOCULTURA VS RANKING NUMERADO -->
@@ -800,25 +864,153 @@
     // Mapa Leaflet + NASA GIBS
     let map;
     let gibsLayer = null;
+    let zoneLayerGroup = null;
     const markers = {};
 
+    const GOIAS_CONTORNO = [
+      [-12.8, -50.3], [-13.2, -49.1], [-12.9, -47.9], [-13.3, -46.5],
+      [-13.8, -46.1], [-14.7, -46.2], [-15.4, -47.3], [-15.5, -48.1],
+      [-16.0, -47.3], [-16.8, -47.5], [-17.6, -47.6], [-18.4, -48.1],
+      [-18.5, -49.2], [-19.0, -50.1], [-19.4, -50.8], [-18.8, -52.2],
+      [-18.1, -53.1], [-17.4, -53.2], [-16.2, -52.5], [-15.7, -51.8],
+      [-14.9, -51.1], [-13.9, -50.6], [-13.0, -50.4]
+    ];
+
+    const LABEL_POS = {
+      rio_verde: { direction: 'bottom', offset: [0, 9] },
+      jatai: { direction: 'left', offset: [-9, 0] },
+      itaguaru: { direction: 'top', offset: [0, -9] },
+      anapolis: { direction: 'right', offset: [9, 0] },
+      goiania: { direction: 'left', offset: [-9, 0] },
+      cristalina: { direction: 'right', offset: [9, 0] }
+    };
+
+    function corSmap(pct) {
+      if (pct >= 60) return '#0284c7';
+      if (pct >= 45) return '#f59e0b';
+      return '#dc2626';
+    }
+
+    function corNdvi(cidade) {
+      const pct = Number(cidade.caixa_agua_solo_pct || 0);
+      const saldo = Number(cidade.balanco_hidrico_14d_mm || 0);
+      if (pct >= 60 || saldo >= 45) return '#16a34a';
+      if (pct >= 45 || saldo >= 10) return '#84cc16';
+      return '#eab308';
+    }
+
+    function atualizarLegendaMapa(tipo) {
+      const legendEl = document.getElementById('mapLegend');
+      if (!legendEl) return;
+
+      if (tipo === 'smap') {
+        legendEl.innerHTML = `
+          <span class="map-legend-title">Umidade do Solo (NASA SMAP)</span>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#0284c7"></span> Boa reserva na raiz (&ge; 60%)</div>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#f59e0b"></span> Atenção na raiz (45% a 59%)</div>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#dc2626"></span> Seca na raiz (&lt; 45%)</div>
+        `;
+        return;
+      }
+
+      if (tipo === 'ndvi') {
+        legendEl.innerHTML = `
+          <span class="map-legend-title">Vegetação (NASA MODIS NDVI)</span>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#16a34a"></span> Cobertura / vigor alto</div>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#84cc16"></span> Vigor moderado</div>
+          <div class="map-legend-row"><span class="legend-swatch" style="background:#eab308"></span> Solo exposto / estresse</div>
+        `;
+        return;
+      }
+
+      legendEl.innerHTML = `
+        <span class="map-legend-title">6 Polos Monitorados · Goiás</span>
+        <div class="map-legend-row"><span class="legend-swatch" style="background:#84cc16"></span> Polo selecionado</div>
+        <div class="map-legend-row"><span class="legend-swatch" style="background:#1f6f3d"></span> Demais polos agrícolas</div>
+        <div class="map-legend-row"><span class="legend-swatch" style="background:#64748b; border-radius:2px; height:3px;"></span> Eixos logísticos regionais</div>
+      `;
+    }
+
+    function atualizarOverlaysMapa(tipo) {
+      if (!zoneLayerGroup) return;
+      zoneLayerGroup.clearLayers();
+
+      const porChave = {};
+      state.cidades.forEach((c) => { porChave[c.municipio_key] = c; });
+
+      const rotas = [
+        ['jatai', 'rio_verde', 'goiania', 'anapolis'],
+        ['itaguaru', 'anapolis', 'cristalina'],
+        ['goiania', 'cristalina']
+      ];
+      rotas.forEach((seq) => {
+        const coords = seq.map((k) => porChave[k]).filter(Boolean).map((c) => [c.lat, c.lon]);
+        if (coords.length >= 2) {
+          L.polyline(coords, {
+            color: '#475569',
+            weight: 2,
+            opacity: 0.55,
+            dashArray: '5, 6',
+            interactive: false
+          }).addTo(zoneLayerGroup);
+        }
+      });
+
+      state.cidades.forEach((c) => {
+        const cor = tipo === 'smap'
+          ? corSmap(c.caixa_agua_solo_pct)
+          : tipo === 'ndvi'
+            ? corNdvi(c)
+            : '#1f6f3d';
+
+        L.circle([c.lat, c.lon], {
+          radius: 46000,
+          color: cor,
+          weight: tipo === 'base' ? 1 : 1.5,
+          opacity: tipo === 'base' ? 0.35 : 0.65,
+          fillColor: cor,
+          fillOpacity: tipo === 'base' ? 0.1 : 0.24,
+          interactive: false
+        }).addTo(zoneLayerGroup);
+      });
+    }
+
     function initMap(cidades) {
-      map = L.map('map').setView([-16.8, -49.6], 6);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
+      map = L.map('map').setView([-16.3, -49.5], 6);
+      L.tileLayer('/api/rotacao/tile/base/{z}/{y}/{x}', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxNativeZoom: 18,
         maxZoom: 18
       }).addTo(map);
 
+      L.polygon(GOIAS_CONTORNO, {
+        color: '#1f6f3d',
+        weight: 2,
+        opacity: 0.75,
+        fillColor: '#bbf7d0',
+        fillOpacity: 0.14,
+        interactive: false
+      }).addTo(map);
+
+      zoneLayerGroup = L.layerGroup().addTo(map);
+
       cidades.forEach((c) => {
+        const pos = LABEL_POS[c.municipio_key] || { direction: 'right', offset: [9, 0] };
+        const ativo = c.municipio_key === state.cidade;
         const marker = L.circleMarker([c.lat, c.lon], {
-          radius: c.municipio_key === state.cidade ? 10 : 7,
+          radius: ativo ? 10 : 7,
           color: '#123e22',
           weight: 2,
-          fillColor: c.municipio_key === state.cidade ? '#84cc16' : '#1f6f3d',
-          fillOpacity: 0.9
+          fillColor: ativo ? '#84cc16' : '#1f6f3d',
+          fillOpacity: 0.95
         }).addTo(map);
 
-        marker.bindTooltip(`${c.nome}: ${c.caixa_agua_solo_pct}% umidade raiz`, { direction: 'top' });
+        marker.bindTooltip(`${c.nome} (${c.caixa_agua_solo_pct}%)`, {
+          permanent: true,
+          direction: pos.direction,
+          offset: pos.offset,
+          className: `city-map-label${ativo ? ' active' : ''}`
+        });
         marker.on('click', () => {
           state.cidade = c.municipio_key;
           selecionarChip('chipsCidade', c.municipio_key);
@@ -827,6 +1019,8 @@
         });
         markers[c.municipio_key] = marker;
       });
+
+      setMapLayer(state.camadaMapa);
     }
 
     function atualizarMarcadores() {
@@ -836,6 +1030,8 @@
           radius: ativo ? 11 : 7,
           fillColor: ativo ? '#84cc16' : '#1f6f3d'
         });
+        const tipEl = marker.getTooltip()?.getElement();
+        if (tipEl) tipEl.classList.toggle('active', ativo);
         if (ativo && map) {
           const latLng = marker.getLatLng();
           map.panTo(latLng, { animate: true });
@@ -848,22 +1044,28 @@
       document.querySelectorAll('.layer-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.layer === tipo);
       });
+      atualizarLegendaMapa(tipo);
       if (!map) return;
       if (gibsLayer) {
         map.removeLayer(gibsLayer);
         gibsLayer = null;
       }
       if (tipo === 'ndvi') {
-        gibsLayer = L.tileLayer(
-          'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png',
-          { opacity: 0.72, maxNativeZoom: 9, attribution: 'NASA GIBS MODIS NDVI' }
-        ).addTo(map);
+        gibsLayer = L.tileLayer('/api/rotacao/tile/ndvi/{z}/{y}/{x}', {
+          opacity: 0.72,
+          maxNativeZoom: 9,
+          maxZoom: 18,
+          attribution: 'NASA GIBS MODIS NDVI'
+        }).addTo(map);
       } else if (tipo === 'smap') {
-        gibsLayer = L.tileLayer(
-          'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/SMAP_L4_Analyzed_Surface_Soil_Moisture/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
-          { opacity: 0.72, maxNativeZoom: 6, attribution: 'NASA GIBS SMAP' }
-        ).addTo(map);
+        gibsLayer = L.tileLayer('/api/rotacao/tile/smap/{z}/{y}/{x}', {
+          opacity: 0.72,
+          maxNativeZoom: 6,
+          maxZoom: 18,
+          attribution: 'NASA GIBS SMAP'
+        }).addTo(map);
       }
+      atualizarOverlaysMapa(tipo);
     }
 
     function selecionarChip(containerId, val) {
@@ -989,7 +1191,7 @@
               ${
                 idx === 0
                   ? `<div class="actions-row">
-                      <a class="btn-wa" href="https://wa.me/?text=${encodeURIComponent(res.whatsapp_texto || '')}" target="_blank" rel="noopener">📲 Enviar Plano #1 no WhatsApp</a>
+                      <a class="btn-wa" href="https://api.whatsapp.com/send?text=${encodeURIComponent((res.whatsapp_texto || '').replace(/[\uD800-\uDFFF\uFE0F]/g, ''))}" target="_blank" rel="noopener">📲 Enviar Plano #1 no WhatsApp</a>
                       <button type="button" class="btn-secondary" id="btnCopiarWa">Copiar Resumo</button>
                     </div>`
                   : ''

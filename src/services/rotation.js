@@ -785,15 +785,15 @@ export function formatarRotacaoWhatsApp(r) {
     const sinalN = top1.balanco_nitrogenio_kg_ha >= 0 ? `+${top1.balanco_nitrogenio_kg_ha}` : `${top1.balanco_nitrogenio_kg_ha}`;
 
     return [
-        `🌾 *Plano de Rotação — ${c.municipio}* (Base NASA ${n.data_referencia})`,
-        `💧 Caixa d'água na raiz: *${n.caixa_agua_raiz_pct}% (${n.status_umidade})* | Chuva 30d: ${n.chuva_30d_mm} mm | Prev 14d: ${n.chuva_prevista_14d_mm} mm`,
-        `⚠️ Se repetir *${c.cultura_anterior}* agora: *${r.risco_monocultura.nivel_risco}* (${r.risco_monocultura.motivos[0]})`,
+        `*PLANO DE ROTAÇÃO — ${c.municipio}* (Base NASA ${n.data_referencia})`,
+        `• *Caixa d'água na raiz:* ${n.caixa_agua_raiz_pct}% (${n.status_umidade}) | Chuva 30d: ${n.chuva_30d_mm} mm | Prev 14d: ${n.chuva_prevista_14d_mm} mm`,
+        `• *Se repetir ${c.cultura_anterior} agora:* ${r.risco_monocultura.nivel_risco} (${r.risco_monocultura.motivos[0]})`,
         ``,
         `*#1 Recomendado (${top1.score_resiliencia}/100):* ${top1.titulo}`,
         `• Economia de água estimada: +${top1.economia_agua_pct}% | Palhada: ${top1.palhada_t_ha} t/ha | Nitrogênio: ${sinalN} kg/ha`,
         `• Quando entrar: ${top1.janela_plantio}`,
         top1.escoamento
-            ? `🚚 Escoamento (${top1.escoamento.cultura_comercial_foco} · ~${top1.escoamento.distancia_media_km} km): ${top1.escoamento.canal_recomendado}`
+            ? `• *Escoamento (${top1.escoamento.cultura_comercial_foco} · ~${top1.escoamento.distancia_media_km} km):* ${top1.escoamento.canal_recomendado}`
             : '',
         top2 ? `\n*#2 Alternativa (${top2.score_resiliencia}/100):* ${top2.titulo}` : ''
     ].filter(Boolean).join('\n');

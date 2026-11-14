@@ -107,6 +107,7 @@ async function runTests() {
     assert.match(zapTexto, /#1 Recomendado/);
     assert.match(zapTexto, /Caixa d'água na raiz/);
     assert.match(zapTexto, /Escoamento/);
+    assert.equal(/[\uD800-\uDFFF\uFFFD]/.test(zapTexto), false, 'WhatsApp não deve conter surrogates UTF-16 ou U+FFFD');
 
     // 7. Testes HTTP na API Express (restaurando community_signals.json ao final)
     const signalsPath = path.join(ROOT, 'src/data/community_signals.json');
@@ -129,7 +130,18 @@ async function runTests() {
         const html = await htmlRes.text();
         assert.match(html, /Planejador de Rotação/);
         assert.match(html, /\/api\/rotacao\/csv/);
+        assert.match(html, /\/api\/rotacao\/tile\//);
+        assert.match(html, /api\.whatsapp\.com\/send\?text=/);
         assert.doesNotMatch(html, /k-anonimato|sanitizad|fallback CSV/i);
+
+        const tileRes = await fetch(`${baseUrl}/api/rotacao/tile/smap/6/35/23`);
+        assert.equal(tileRes.status, 200);
+        assert.match(tileRes.headers.get('content-type') || '', /image\/png/i);
+        const tileBuf = Buffer.from(await tileRes.arrayBuffer());
+        assert.equal(tileBuf.subarray(0, 4).toString('hex'), '89504e47', 'Tile deve retornar PNG válido');
+
+        const badTileRes = await fetch(`${baseUrl}/api/rotacao/tile/invalido/6/35/23`);
+        assert.equal(badTileRes.status, 400);
 
         const csvRes = await fetch(`${baseUrl}/api/rotacao/csv`);
         assert.equal(csvRes.status, 200);

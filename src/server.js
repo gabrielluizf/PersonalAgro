@@ -1,3 +1,4 @@
+import dns from 'dns';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
@@ -5,6 +6,49 @@ import QRCode from 'qrcode';
 import { getCurrentQR } from './services/whatsapp.js';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from './services/rotation.js';
 import { registrarSinalAnonimo } from './services/communitySignals.js';
+
+dns.setDefaultResultOrder('ipv4first');
+
+const TILE_CACHE = new Map();
+const MAX_TILE_CACHE_ENTRIES = 300;
+const EMPTY_TILE_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=',
+    'base64'
+);
+
+/**
+ * Monta as URLs candidatas para camadas de mapa base e satélite NASA GIBS.
+ */
+function buildTileCandidateUrls(layer, z, y, x) {
+    if (layer === 'base') {
+        return [
+            `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
+            `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+        ];
+    }
+    if (layer === 'ndvi') {
+        return [
+            `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/GoogleMapsCompatible_Level9/${z}/${y}/${x}.png`
+        ];
+    }
+    if (layer === 'smap') {
+        return [
+            `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/SMAP_L4_Analyzed_Surface_Soil_Moisture/default/GoogleMapsCompatible_Level6/${z}/${y}/${x}.png`
+        ];
+    }
+    return null;
+}
+
+/**
+ * Registra tile PNG em memória com limite fixo para evitar crescimento ilimitado.
+ */
+function setCachedTile(key, buffer) {
+    if (TILE_CACHE.size >= MAX_TILE_CACHE_ENTRIES) {
+        const oldestKey = TILE_CACHE.keys().next().value;
+        TILE_CACHE.delete(oldestKey);
+    }
+    TILE_CACHE.set(key, buffer);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +95,62 @@ app.get('/api/rotacao/cidades', (req, res) => {
         console.error('Erro ao listar municípios:', err);
         res.status(500).json({ ok: false, erro: 'Erro ao carregar municípios.' });
     }
+});
+
+app.get('/api/rotacao/tile/:layer/:z/:y/:x', async (req, res) => {
+    const { layer, z, y, x } = req.params;
+    const urls = buildTileCandidateUrls(layer, z, y, x);
+    if (!urls || !/^\d+$/.test(z) || !/^\d+$/.test(y) || !/^\d+$/.test(x)) {
+        return res.status(400).json({ ok: false, erro: 'Parâmetros de tile inválidos.' });
+    }
+
+    const zoom = Number(z);
+    const tileY = Number(y);
+    const tileX = Number(x);
+    const maxCoord = 2 ** zoom;
+    if (zoom > 19 || tileY >= maxCoord || tileX >= maxCoord) {
+        return res.status(400).json({ ok: false, erro: 'Coordenadas de tile fora da faixa válida.' });
+    }
+
+    if ((layer === 'smap' && zoom > 6) || (layer === 'ndvi' && zoom > 9)) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        return res.status(200).send(EMPTY_TILE_PNG);
+    }
+
+    const cacheKey = `${layer}/${z}/${y}/${x}`;
+    const cached = TILE_CACHE.get(cacheKey);
+    if (cached) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        return res.status(200).send(cached);
+    }
+
+    for (const url of urls) {
+        try {
+            const upstream = await fetch(url, {
+                signal: AbortSignal.timeout(8000),
+                headers: { 'User-Agent': 'PersonalAgro-TileRelay/1.0' }
+            });
+            if (!upstream.ok) continue;
+            const contentType = upstream.headers.get('content-type') || '';
+            if (!contentType.includes('image')) continue;
+
+            const buf = Buffer.from(await upstream.arrayBuffer());
+            if (buf.length === 0) continue;
+
+            setCachedTile(cacheKey, buf);
+            res.setHeader('Content-Type', 'image/png');
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+            return res.status(200).send(buf);
+        } catch {
+            // tenta próximo provedor de tile antes do fallback transparente
+        }
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(EMPTY_TILE_PNG);
 });
 
 app.get('/api/rotacao/csv', (req, res) => {
