@@ -770,11 +770,115 @@ export async function avaliarRotacaoNasa({
     };
 }
 
-export const CONVITE_FORMA_PROFISSIONAL = 'Quer saber da *forma profissional* (com todos os números técnicos de solo, chuva e satélite)? É opcional — se quiser, é só me falar!';
+export const SEPARADOR_MENSAGEM_AGREGADA = '\n[[FOLLOWUP]]\n';
+
+export const CONVITE_FORMA_PROFISSIONAL = 'Ah, e como é um plantio diferente, *quer saber o custo ou algo do tipo?* Posso te passar quanto gasta por hectare, *como tratar desse plantio* passo a passo, a *melhor janela* pra eu ir ficando em contato contigo aqui no zap, ou te mostrar na *forma profissional* (opcional)!';
+
+const GUIA_PRATICO_CULTURAS = {
+    braquiaria: {
+        custo_ha: 'R$ 350 a R$ 650 por hectare só pra formar cobertura (semente + plantio a lanço ou na linha)',
+        retorno_bolso: 'É o caminho mais barato: protege a terra do sol, segura umidade pra próxima soja/milho e ainda pode virar pasto pro gado na seca se você mexer com criação.',
+        como_tratar: [
+            'Joga a semente logo depois da colheita pra aproveitar a umidade que ainda tá na terra (uns 8 a 12 kg/ha de semente boa, incorporada de leve).',
+            'Se for só pra fazer palhada, quase não pede adubo na saída; se quiser pastejo forte ou soltar gado, compensa jogar um pouquinho de fósforo ou ureia depois que fechar.',
+            'Quando faltar umas 3 a 4 semanas pro próximo plantio de soja ou feijão, aí faz a dessecação pra baixar a palhada no ponto certo.'
+        ]
+    },
+    crotalaria: {
+        custo_ha: 'R$ 500 a R$ 900 por hectare (semente e semeadura)',
+        retorno_bolso: 'Corta bem o gasto com adubo nitrogenado da próxima safra porque puxa nitrogênio do ar pra dentro da terra e derruba nematoide sem depender tanto de defensivo caro.',
+        como_tratar: [
+            'Planta cedo aproveitando as últimas chuvas ou essa umidade atual, em linha ou a lanço com leve gradeada.',
+            'Não precisa carregar no adubo químico; só cuida pra semente pegar contato com a terra úmida pra nascer parelho.',
+            'Deixa ela soltar flor e começa a manejar (rolo-faca ou dessecação) antes de granar demais, pra virar adubo vivo na sua área.'
+        ]
+    },
+    gergelim: {
+        custo_ha: 'R$ 1.200 a R$ 1.900 por hectare (bem mais enxuto que milho ou soja)',
+        retorno_bolso: 'Exige pouco investimento de entrada, aguenta sol forte e dá receita direta na venda pra cerealistas e exportação — ótimo pra fazer caixa sem arriscar muito.',
+        como_tratar: [
+            'Semente miúda pede cama bem feitinha e rasinha (1 a 2 cm de fundo); se enterrar fundo demais falha a germinação.',
+            'Segura o mato bem limpo nos primeiros 30 dias porque no começo ele cresce devagar; depois ele mesmo fecha e sombreia.',
+            'Fica de olho nas cápsulas da base: quando amarelarem, já planeja o corte/colheita cedo pra não perder grão abrindo no pé.'
+        ]
+    },
+    sorgo: {
+        custo_ha: 'R$ 1.800 a R$ 2.600 por hectare (cerca de 30% a 40% mais barato que milho safrinha)',
+        retorno_bolso: 'Gasta bem menos adubo e aguenta veranico melhor que o milho, entregando grão com saída certa pra ração/confinamento e ainda deixando muita palha.',
+        como_tratar: [
+            'Planta em solo firme com boa regulagem de profundidade (2 a 4 cm) pra nascer tudo junto.',
+            'Uma adubação de base mais leve e uma cobertura moderada já dão conta; o segredo é entrar no limpo nos primeiros 25 dias.',
+            'Vigie pulgão e pássaros na fase de cacho formando; fora isso, é uma das culturas mais rústicas do Cerrado.'
+        ]
+    },
+    milho: {
+        custo_ha: 'R$ 3.500 a R$ 5.200 por hectare dependendo da tecnologia da semente e do adubo',
+        retorno_bolso: 'Custa mais caro pra pôr no chão, então só compensa se tiver umidade segura e controle firme de cigarrinha e lagarta pra colher bem e pagar a conta.',
+        como_tratar: [
+            'Capricha no tratamento de semente contra cigarrinha e percevejo logo na saída e respeita a profundidade de 3 a 5 cm.',
+            'Faz cobertura de nitrogênio quando o milho tiver com 4 a 6 folhas bem abertas, aproveitando previsão de chuva ou solo úmido.',
+            'Acompanha toda semana pra não deixar lagarta do cartucho e cigarrinha tomarem conta no começo do ciclo.'
+        ]
+    },
+    feijao: {
+        custo_ha: 'R$ 2.800 a R$ 4.300 por hectare',
+        retorno_bolso: 'Volta rápido pro bolso porque fecha ciclo em menos de 90 dias, mas pede olho vivo em mosca-branca e fungo se chover demais.',
+        como_tratar: [
+            'Usa semente sã e tratada e só planta se a chuva dos próximos dias estiver firme pra não falhar no arranque.',
+            'Garante fósforo bom na linha e cobertura leve de nitrogênio lá pros 20 dias após nascer.',
+            'Olha debaixo das folhas por causa de mosca-branca e mofo-branco, principalmente se o tempo ficar abafado e chuvoso.'
+        ]
+    },
+    mandioca: {
+        custo_ha: 'R$ 3.200 a R$ 4.800 por hectare no primeiro ano (manivas, preparo e capina)',
+        retorno_bolso: 'Aguenta seca depois de pega e garante dinheiro na venda de raiz ou farinha, mesmo em anos mais difíceis de chuva.',
+        como_tratar: [
+            'Escolhe maniva sadia, sem podridão nem broca, cortada em toletes de uns 15 a 20 cm na horizontal.',
+            'Mantém a roça bem limpa de mato nos primeiros 90 a 100 dias — passou disso ela fecha e segura sozinha.',
+            'Fica atento ao mandarová (se aparecer, pega logo no comecinho) e ajusta a colheita conforme o preço na região.'
+        ]
+    },
+    girassol: {
+        custo_ha: 'R$ 2.000 a R$ 2.900 por hectare',
+        retorno_bolso: 'Puxa água lá de baixo com raiz profunda, quebra pragas das outras lavouras e tem demanda boa pra óleo e silagem.',
+        como_tratar: [
+            'Solo bem drenado sem camada dura embaixo ajuda a raiz pivotante descer fundo pra buscar água.',
+            'Aduba bem com boro junto na base porque girassol sente muita falta de boro pra encher capítulo.',
+            'Evita plantar onde dá muita chuva pesada na época da floração pra não favorecer mancha-de-alternária.'
+        ]
+    },
+    soja: {
+        custo_ha: 'R$ 3.800 a R$ 5.500 por hectare (semente, adubo, inoculante e defensivos)',
+        retorno_bolso: 'Só paga bem se entrar em solo descansado e com palhada; repetir na mesma área aumenta gasto com fungicida e risco de perda.',
+        como_tratar: [
+            'Sempre inocula a semente com bactéria boa na hora de plantar e evita plantar em cima de resto da mesma soja recém-colhida.',
+            'Mantém monitoramento pesado contra ferrugem-asiática e percevejo desde o florescimento.',
+            'Se for área repetida, faz rotação antes com braquiária, sorgo ou crotalária pra não jogar dinheiro fora.'
+        ]
+    },
+    tomate: {
+        custo_ha: 'Custo alto de manejo intensivo (varia muito entre estaca/gotejo e canteiro)',
+        retorno_bolso: 'Dá ótimo dinheiro por caixa quando acerta o preço, mas não perdoa descuido com água, doença ou falta de comprador combinado.',
+        como_tratar: [
+            'Só entra se tiver água garantida na mão (irrigação) e drenagem boa pra não encharcar raiz.',
+            'Monitora toda semana requeima, pinta-preta, traça e mosca-branca — perdeu janela de cuidado, cai produção rápido.',
+            'Combina venda na CEASA ou supermercado regional antes mesmo de colheita forte pra não ficar na mão.'
+        ]
+    },
+    pasto_fraco: {
+        custo_ha: 'R$ 600 a R$ 1.300 por hectare na reforma (gradagem leve, semente e correção inicial)',
+        retorno_bolso: 'Reformar pasto cansado ou intercalar lavoura rápida dobra a lotação depois e recupera o ganho do gado.',
+        como_tratar: [
+            'Descompacta só o necessário onde o gado pisoteou demais e corrige o básico antes de jogar a semente.',
+            'Dá pra consorciar com sorgo ou milho na saída pra já pagar parte da reforma com silagem ou grão.',
+            'Respeita o tempo de formação sem soltar o gado cedo demais antes do capim enraizar bem.'
+        ]
+    }
+};
 
 /**
  * Formata a recomendação de plantio e venda em linguagem simples e natural do campo,
- * deixando os dados técnicos completos como escolha secundária opcional do produtor.
+ * deixando o acompanhamento de custos, manejo, janela e forma profissional como continuação agregada.
  */
 export function formatarRotacaoNaturalWhatsApp(r) {
     if (!r?.ok || !r.ranking?.length) {
@@ -812,13 +916,68 @@ export function formatarRotacaoNaturalWhatsApp(r) {
         ? `Se preferir outra saída que também vai bem aí: *${top2.titulo}*.`
         : '';
 
-    return [
+    const corpoPrincipal = [
         abertura,
         dicaPlantio,
         escoamento,
-        segundaOpcao,
-        CONVITE_FORMA_PROFISSIONAL
+        segundaOpcao
     ].filter(Boolean).join('\n\n');
+
+    return `${corpoPrincipal}${SEPARADOR_MENSAGEM_AGREGADA}${CONVITE_FORMA_PROFISSIONAL}`;
+}
+
+/**
+ * Gera a resposta prática de acompanhamento quando o produtor responde à pergunta agregada
+ * perguntando sobre custos, como cuidar/tratar da cultura diferente, ou janela + contato contínuo.
+ */
+export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey = null) {
+    if (!r?.ok || !r.ranking?.length) {
+        return 'Me fala tua cidade e qual planta você quer ver que eu já calculo o custo e os cuidados pra você!';
+    }
+
+    const top1 = r.ranking[0];
+    const top2 = r.ranking[1];
+    const c = r.contexto;
+    const n = r.leitura_nasa;
+    const cidadeNome = String(c.municipio || '').split(' - ')[0].trim() || c.municipio;
+
+    const etapaAlvo = (culturaAlvoKey && CULTURAS_CERRADO[culturaAlvoKey])
+        ? { key: culturaAlvoKey, nome: CULTURAS_CERRADO[culturaAlvoKey].nome }
+        : (top1.etapas?.[0] || { key: 'braquiaria', nome: 'Braquiária' });
+    const etapaAlt = top2?.etapas?.[0] || null;
+
+    const guiaPrincipal = GUIA_PRATICO_CULTURAS[etapaAlvo.key] || GUIA_PRATICO_CULTURAS.braquiaria;
+    const guiaAlt = etapaAlt ? GUIA_PRATICO_CULTURAS[etapaAlt.key] : null;
+
+    if (modo === 'custo') {
+        const linhas = [
+            `Falando de dinheiro pra tua área aí em *${cidadeNome}*:`,
+            `• *${etapaAlvo.nome}:* sai na faixa de *${guiaPrincipal.custo_ha}*. ${guiaPrincipal.retorno_bolso}`,
+            (etapaAlt && etapaAlt.key !== etapaAlvo.key && guiaAlt)
+                ? `• Se preferir ir direto em *${etapaAlt.nome}* (opção comercial da região): fica por volta de *${guiaAlt.custo_ha}*. ${guiaAlt.retorno_bolso}`
+                : '',
+            `Quer que eu faça a conta fechada pro tamanho da tua roça? Só me falar quantos hectares ou alqueires você vai mexer! Se quiser também, te explico *como cuidar desse plantio do zero* ou *fico em contato te avisando a melhor janela*.`
+        ].filter(Boolean);
+        return linhas.join('\n\n');
+    }
+
+    if (modo === 'manejo') {
+        const passos = guiaPrincipal.como_tratar.map((p, idx) => `${idx + 1}. ${p}`).join('\n');
+        return [
+            `Bora direto ao ponto de *como cuidar de ${etapaAlvo.nome}* sem complicação aí em *${cidadeNome}*:`,
+            passos,
+            `Se pintar qualquer dúvida quando for comprar semente ou mexer na terra, me manda foto ou áudio aqui! Quer que eu *calcule o custo* pra tua área ou *fique em contato te avisando o dia certo pela chuva*?`
+        ].join('\n\n');
+    }
+
+    if (modo === 'janela_contato') {
+        return [
+            `Olhando a terra em *${cidadeNome}* (com *${n.caixa_agua_raiz_pct}%* de umidade na raiz e previsão de *${Math.round(Number(n.chuva_prevista_14d_mm || 0))} mm* nos próximos 14 dias): *${top1.janela_plantio}*`,
+            `🤝 *Combinado: vou ficar em contato contigo por aqui!* Já ativei o teu aviso do tempo todo dia às 6h da manhã e deixei um lembrete marcado pra daqui 5 dias pra gente conferir a umidade da terra antes de você botar a semente no chão.`
+        ].join('\n\n');
+    }
+
+    return formatarRotacaoNaturalWhatsApp(r);
 }
 
 /**

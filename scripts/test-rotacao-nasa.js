@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, formatarDetalheRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
 import {
     detectarEstiloUsuario,
     construirBlocoAdaptacaoFala,
@@ -428,7 +428,14 @@ async function runTests() {
 
     const saidaNaturalDireta = formatarRotacaoNaturalWhatsApp(execNatural.resultado);
     assert.match(saidaNaturalDireta, /Rio Verde/);
-    assert.match(saidaNaturalDireta, /Quer saber da \*forma profissional\*/);
+    assert.match(saidaNaturalDireta, /quer saber o custo ou algo do tipo/i);
+
+    const baloes = splitMessage(saidaNaturalDireta);
+    assert.equal(baloes.length, 2, 'Deve enviar a análise em 1 balão e a pergunta agregada logo em seguida como 2º balão');
+    assert.match(baloes[0], /Rio Verde/);
+    assert.doesNotMatch(baloes[0], /\[\[FOLLOWUP\]\]/);
+    assert.match(baloes[1], /quer saber o custo ou algo do tipo/i);
+    assert.match(baloes[1], /forma profissional/i);
 
     // Se o LLM ainda devolver o relatório formal por conta própria, substitui pela versão natural
     const formalLlm = '*PLANO DE ROTAÇÃO — Rio Verde - GO* (Base NASA)\n• *#1 Recomendado (93/100):* Braquiária (18 t/ha)';
@@ -436,10 +443,10 @@ async function runTests() {
     assert.doesNotMatch(saidaConvertidaParaNatural, /PLANO DE ROTAÇÃO/);
     assert.match(saidaConvertidaParaNatural, /forma profissional/i);
 
-    // Se o produtor pedir explicitamente ou responder "quero sim" após o convite, aí sim entrega a ficha profissional
+    // Mensagem agregada: custo, como cuidar do plantio diferente, melhor janela + contato contínuo e forma profissional
     const histConviteProf = [
         { role: 'user', content: 'Colhi soja em rio verde, compensa eu plantar denovo?' },
-        { role: 'assistant', content: saidaNaturalDireta }
+        { role: 'assistant', content: baloes.join('\n\n') }
     ];
     const reqProfExplicito = interpretarMensagemRotacao('quero saber da forma profissional', null, 'indefinido', histConviteProf);
     assert.equal(reqProfExplicito?.tipo, 'comando_rotacao');
@@ -452,6 +459,40 @@ async function runTests() {
     assert.equal(reqProfCurto?.modo, 'profissional');
     assert.equal(reqProfCurto?.cidade, 'Rio Verde');
     assert.equal(reqProfCurto?.culturaAnterior, 'soja');
+
+    const reqCusto = interpretarMensagemRotacao('quero saber o custo do gergelim', null, 'indefinido', histConviteProf);
+    assert.equal(reqCusto?.tipo, 'comando_rotacao');
+    assert.equal(reqCusto?.modo, 'custo');
+    assert.equal(reqCusto?.culturaAlvo, 'gergelim');
+    assert.equal(reqCusto?.cidade, 'Rio Verde');
+    assert.equal(reqCusto?.culturaAnterior, 'soja');
+
+    const reqManejo = interpretarMensagemRotacao('como tratar desse plantio?', null, 'indefinido', histConviteProf);
+    assert.equal(reqManejo?.tipo, 'comando_rotacao');
+    assert.equal(reqManejo?.modo, 'manejo');
+    assert.equal(reqManejo?.cidade, 'Rio Verde');
+    assert.equal(reqManejo?.culturaAnterior, 'soja');
+
+    const reqJanela = interpretarMensagemRotacao('qual a janela? fica em contato comigo', null, 'indefinido', histConviteProf);
+    assert.equal(reqJanela?.tipo, 'comando_rotacao');
+    assert.equal(reqJanela?.modo, 'janela_contato');
+    assert.equal(reqJanela?.cidade, 'Rio Verde');
+
+    // Pergunta comum de preço fora desse contexto não pode cair no detalhe de rotação
+    assert.equal(interpretarMensagemRotacao('quanto tá o óleo de neem?', null, 'indefinido', []), null);
+
+    const textoCusto = formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'custo', 'gergelim');
+    assert.match(textoCusto, /R\$/);
+    assert.match(textoCusto, /Gergelim/i);
+
+    const textoManejo = formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'manejo');
+    assert.match(textoManejo, /1\./);
+    assert.match(textoManejo, /2\./);
+
+    const textoJanela = formatarDetalheRotacaoWhatsApp(execNatural.resultado, 'janela_contato');
+    assert.match(textoJanela, /Rio Verde/);
+    assert.match(textoJanela, /ficar em contato/i);
+    assert.match(textoJanela, /6h da manhã/);
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, linguagem natural, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }

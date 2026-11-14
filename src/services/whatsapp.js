@@ -14,7 +14,9 @@ import { extrairEmail, validarCpf } from './pagamentos.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao, detectarIntencaoNatural } from './ai.js';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp } from './rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarDetalheRotacaoWhatsApp, SEPARADOR_MENSAGEM_AGREGADA } from './rotation.js';
+import { criarLembrete } from './reminders.js';
+import { addDaysStr, hojeStr } from './datas.js';
 import { registrarSinalAnonimo } from './communitySignals.js';
 
 const userSessions = new Map();
@@ -45,8 +47,15 @@ function sleep(ms) {
     return new Promise(r => setTimeout(r, ms));
 }
 
-// Divide textos longos respeitando parágrafos, linhas, frases ou espaços; nunca quebra menus/planos no meio
+// Divide textos longos respeitando separador de balão agregado, parágrafos, linhas ou espaços; nunca quebra menus/planos no meio
 export function splitMessage(text, maxLen = 900) {
+    if (text && text.includes(SEPARADOR_MENSAGEM_AGREGADA)) {
+        return text
+            .split(SEPARADOR_MENSAGEM_AGREGADA)
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .flatMap((p) => splitMessage(p, maxLen));
+    }
     if (!text || text.length <= maxLen || text.includes('\n• ') || /z[ée]\s+agro/i.test(text) || text.includes('*PLANO DE ROTAÇÃO')) {
         return [text];
     }
@@ -75,12 +84,13 @@ async function sendHumanLike(sock, sender, text, quotedMsg) {
                 await sock.sendPresenceUpdate('composing', sender);
             } catch {}
             await sleep(Math.min(3000, 700 + parts[i].length * 10));
-            await sock.sendMessage(sender, { text: parts[i] }, { quoted: quotedMsg });
+            await sock.sendMessage(sender, { text: parts[i] }, i === 0 ? { quoted: quotedMsg } : undefined);
             if (i < parts.length - 1) await sleep(600);
         }
     } catch (e) {
         console.error('Erro no envio humanizado, fallback direto:', e.message);
-        await sock.sendMessage(sender, { text }, { quoted: quotedMsg });
+        const limpo = String(text || '').replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n');
+        await sock.sendMessage(sender, { text: limpo }, { quoted: quotedMsg });
     }
 }
 
@@ -625,7 +635,23 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                             planoEscolhido: r.ranking?.[0]?.titulo
                         });
                     } catch {}
-                    respostaRotacao = `📋 *Aqui tá no modo profissional (ficha técnica completa):*\n\n${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
+                    if (rotacaoIntent.modo === 'custo' || rotacaoIntent.modo === 'manejo') {
+                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo);
+                    } else if (rotacaoIntent.modo === 'janela_contato') {
+                        try { await setProactiveOptin(whatsappNumber, true); } catch {}
+                        try {
+                            const primeiraCultura = r.ranking?.[0]?.etapas?.[0]?.nome || 'novo plantio';
+                            const cidadeLabel = r.contexto?.municipio || rotacaoIntent.cidade;
+                            criarLembrete(undefined, {
+                                numero: whatsappNumber,
+                                texto: `Conferir umidade da terra e janela de entrada para ${primeiraCultura} em ${cidadeLabel}`,
+                                quando: addDaysStr(hojeStr(), 5)
+                            });
+                        } catch {}
+                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, 'janela_contato', rotacaoIntent.culturaAlvo);
+                    } else {
+                        respostaRotacao = `📋 *Aqui tá no modo profissional (ficha técnica completa):*\n\n${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
+                    }
                 }
 
                 history.push({ role: 'assistant', content: respostaRotacao });
@@ -693,8 +719,8 @@ Agora sim, me conta: *o que tá pegando aí na tua terra hoje?* 👊`;
                 }
             }
 
-            // Adiciona a resposta do bot ao histórico (sem o marcador de imagem)
-            history.push({ role: 'assistant', content: cleanResponse });
+            // Adiciona a resposta do bot ao histórico (sem o marcador de imagem ou separador interno)
+            history.push({ role: 'assistant', content: cleanResponse.replaceAll(SEPARADOR_MENSAGEM_AGREGADA, '\n\n') });
             
             if (history.length > 10) {
                 history.shift();
