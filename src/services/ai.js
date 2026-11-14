@@ -320,6 +320,94 @@ export function respostaInstantanea(texto) {
     return RESPOSTAS_INSTANTANEAS[idx];
 }
 
+const CIDADES_GOIAS_PATTERNS = [
+    { nome: 'Rio Verde', re: /\brio\s*verde\b/i },
+    { nome: 'Jataí', re: /\bjatai\b/i },
+    { nome: 'Cristalina', re: /\bcristalina\b/i },
+    { nome: 'Itaguaru', re: /\bitaguaru\b/i },
+    { nome: 'Anápolis', re: /\banapolis\b/i },
+    { nome: 'Goiânia', re: /\bgoiania\b/i }
+];
+
+const CULTURAS_ROTACAO_PATTERNS = [
+    { key: 'pasto_fraco', re: /\bpasto(\s*fraco|\s*degradado)?\b/i },
+    { key: 'soja', re: /\bsoja\b/i },
+    { key: 'milho', re: /\bmilho\b/i },
+    { key: 'feijao', re: /\bfeijao\b/i },
+    { key: 'mandioca', re: /\bmandioca\b|\bmacaxeira\b|\baipim\b/i },
+    { key: 'tomate', re: /\btomate\b/i },
+    { key: 'sorgo', re: /\bsorgo\b/i },
+    { key: 'braquiaria', re: /\bbraquiaria\b/i },
+    { key: 'crotalaria', re: /\bcrotalaria\b/i },
+    { key: 'gergelim', re: /\bgergelim\b/i },
+    { key: 'banana', re: /\bbanana\b/i },
+    { key: 'milheto', re: /\bmilheto\b/i }
+];
+
+/**
+ * Interpreta mensagens de rotação compartilhadas do painel web (/rotacao) ou o comando rápido ROTACAO.
+ */
+export function interpretarMensagemRotacao(rawText = '', memoryCity = null, registeredCrop = 'indefinido') {
+    const texto = String(rawText || '').trim();
+    if (!texto) return null;
+
+    if (/^\*?PLANO DE ROTA[ÇC][ÃA]O\s*[—-]/i.test(texto)) {
+        const cidadeMatch = texto.match(/PLANO DE ROTA[ÇC][ÃA]O\s*[—-]\s*([^*\n(]+?)(?:\s*-\s*[A-Z]{2})?\*/i);
+        const anteriorMatch = texto.match(/Se repetir\s+\*?([^*\n]+?)\s+agora\b/i);
+        const top1Match = texto.match(/#1 Recomendado\s*\(\d+\/100\):\*?\s*([^\n]+)/i);
+        const escoamentoMatch = texto.match(/Escoamento\s*\([^)]+\):\*?\s*([^\n]+)/i);
+
+        const cidade = (cidadeMatch?.[1] || memoryCity || 'Rio Verde').trim();
+        const culturaAnterior = (anteriorMatch?.[1] || '').trim() || null;
+        const planoTop1 = (top1Match?.[1] || 'plano #1 recomendado').trim();
+        const escoamentoInfo = (escoamentoMatch?.[1] || '').trim() || null;
+        const primeiraCultura = planoTop1.split(/[→+]/)[0]?.trim() || planoTop1;
+
+        const linhas = [
+            `Recebi teu *Plano de Rotação NASA para ${cidade}* (${planoTop1}). Já deixei *${cidade}*${culturaAnterior ? ` e tua colheita de *${culturaAnterior}*` : ''} salvos aqui na conversa.`,
+            escoamentoInfo ? `\n*Escoamento mapeado:* ${escoamentoInfo}` : '',
+            `\nSe quiser dar o próximo passo agora, me fala ou manda:`,
+            `• *"registra: vou plantar ${primeiraCultura} em ${cidade}"* (anoto no teu Caderno de Campo)`,
+            `• *"me lembra daqui 5 dias de conferir umidade pra plantar"* (entro no aviso das 6h)`,
+            `• Ou me pergunta *adubação, clima dos próximos 7 dias, preço CEASA ou Pronaf* pra fechar a conta dessa área!`
+        ].filter(Boolean);
+
+        return {
+            tipo: 'plano_compartilhado',
+            cidade,
+            culturaAnterior,
+            planoTop1,
+            escoamentoInfo,
+            resposta: linhas.join('\n')
+        };
+    }
+
+    const cmdMatch = texto.match(/^ROTA[ÇC][ÃA]O(?:\s+(.+))?$/i);
+    if (cmdMatch) {
+        const resto = (cmdMatch[1] || '').trim();
+        const restoNorm = normSemAcento(resto);
+
+        let cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(restoNorm))?.nome || memoryCity || 'Rio Verde';
+        let culturaAnterior = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(restoNorm))?.key
+            || (registeredCrop && registeredCrop !== 'indefinido' ? registeredCrop : 'soja');
+
+        let prioridade = 'agua';
+        if (/\b(escoa|vend|fret|mercad|comerc)\w*/.test(restoNorm)) prioridade = 'escoamento';
+        else if (/\b(rend|lucr|dinheir|caix)\w*/.test(restoNorm)) prioridade = 'renda';
+        else if (/\b(solo|terr|palh|adub)\w*/.test(restoNorm)) prioridade = 'solo';
+        else if (/\b(prag|doen|nemat|cigar)\w*/.test(restoNorm)) prioridade = 'pragas';
+
+        return {
+            tipo: 'comando_rotacao',
+            cidade,
+            culturaAnterior,
+            prioridade
+        };
+    }
+
+    return null;
+}
+
 // ---------------------------------------------------------------------------
 // BLOCOS DE REGRA COMPARTILHADOS ENTRE OS AGENTES
 // ---------------------------------------------------------------------------
@@ -361,6 +449,8 @@ const CONFIANCA_RULE = `NÍVEL DE CONFIANÇA: em diagnóstico ou recomendação 
 
 const DADOS_OPERACIONAIS_RULE = `DADOS OPERACIONAIS: ao devolver caderno de campo, contas, lembretes ou cálculos, use linhas curtas com rótulos (*Caderno*, *Contas*, *Lembretes*, *Conta da safra*), números exatos e nada inventado. Para planilha do caderno, diga: "manda EXPORTAR CSV".`;
 
+const ROTACAO_NASA_RULE = `ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO (NASA) E ESCOAMENTO: Sempre que o produtor perguntar o que plantar depois da colheita, como fazer rotação/sucessão de culturas, como recuperar terra cansada, economizar água no solo ou onde/como escoar e vender a produção na região, chame IMEDIATAMENTE a ferramenta 'planejar_rotacao_nasa' passando a cidade, cultura_anterior e prioridade (agua, solo, renda, escoamento ou pragas). Não trave pedindo variedade antes de rodar o plano. Na resposta, destaque o #1 Recomendado, a umidade na raiz da NASA, a janela de 14 dias e o canal de escoamento regional.`;
+
 const DEGRADED_RULE = `MODO ECONÔMICO ATIVO: este usuário estourou as 20 consultas grátis do mês. Regras:
 - Responda em no máximo 2-3 linhas, conselho básico e prático que você mesmo souber, SEM usar nenhuma ferramenta.
 - NÃO ofereça planos, não mencione Premium/VIP e não faça propaganda — o sistema fala disso em outro momento.
@@ -379,7 +469,7 @@ function varietySpecBlock(routeKey, userVariety) {
         return `VARIEDADE REGISTRADA: Este produtor trabalha com '${userVariety}' em ${cfg.nome}. Baseie espaçamentos, adubação e manejo NESSA variedade específica.`;
     }
 
-    return `ESPECIFICAÇÃO DA VARIEDADE (${cfg.nome}): A variedade atual dele no sistema é 'indefinido'. ANTES de dar qualquer dica de espaçamento ou adubo, VOCÊ DEVE PERGUNTAR qual tipo/variedade ele planta ou quer plantar. Exemplos dessa cultura: ${cfg.variedadesExemplo}. Porque o trato muda de uma pra outra! Assim que ele responder o tipo, OBRIGATORIAMENTE use a ferramenta 'memorizar_perfil_plantio' para salvar a cultura e a variedade. Depois disso, dê dicas ESTRITAMENTE baseadas nos dados técnicos da base de conhecimento para aquela variedade específica.`;
+    return `ESPECIFICAÇÃO DA VARIEDADE (${cfg.nome}): A variedade atual dele no sistema é 'indefinido'. ANTES de dar qualquer dica de espaçamento ou adubo, VOCÊ DEVE PERGUNTAR qual tipo/variedade ele planta ou quer plantar. Exemplos dessa cultura: ${cfg.variedadesExemplo}. Porque o trato muda de uma pra outra! Assim que ele responder o tipo, OBRIGATORIAMENTE use a ferramenta 'memorizar_perfil_plantio' para salvar a cultura e a variedade. Depois disso, dê dicas ESTRITAMENTE baseadas nos dados técnicos da base de conhecimento para aquela variedade específica. EXCEÇÃO: se a dúvida for sobre rotação de culturas, sucessão de safra ou escoamento regional, NÃO trave pedindo variedade — chame 'planejar_rotacao_nasa' direto.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -477,6 +567,8 @@ ${CONFIANCA_RULE}
 
 ${DADOS_OPERACIONAIS_RULE}
 
+${ROTACAO_NASA_RULE}
+
 ${HUMAN_STYLE_RULE}
 
 ${adaptacaoFalaBlock}
@@ -526,6 +618,8 @@ ${FINANCE_RULE}
 ${CONFIANCA_RULE}
 
 ${DADOS_OPERACIONAIS_RULE}
+
+${ROTACAO_NASA_RULE}
 
 ${HUMAN_STYLE_RULE}
 

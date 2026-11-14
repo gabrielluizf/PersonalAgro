@@ -3,7 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, listarMunicipiosGoias } from '../src/services/rotation.js';
-import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, sanitizarSaidaGuardrail, limparTextoParaFala, buildCropMessages } from '../src/services/ai.js';
+import { detectarEstiloUsuario, construirBlocoAdaptacaoFala, verificarGuardrailInput, sanitizarSaidaGuardrail, limparTextoParaFala, buildCropMessages, interpretarMensagemRotacao } from '../src/services/ai.js';
+import { atualizarPerfilLocal, limparPerfilLocal } from '../src/middlewares/subscription.js';
 import { obterPulsoRegional } from '../src/services/communitySignals.js';
 import { app } from '../src/server.js';
 
@@ -254,6 +255,44 @@ async function runTests() {
 
     const guardOk = verificarGuardrailInput('Qual a melhor rotação depois da soja em Rio Verde para economizar água?');
     assert.equal(guardOk.bloqueado, false);
+
+    // 10. Integração WhatsApp + Rotação NASA + Escoamento + Memória local offline
+    const promptGeralRotacao = buildCropMessages('GERAL', [{ role: 'user', content: 'Colhi soja em Rio Verde, o que planto agora?' }], 'low_ticket', 'indefinido', 'indefinido', false, {});
+    assert.match(promptGeralRotacao[0].content, /ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO \(NASA\) E ESCOAMENTO/);
+
+    const promptSojaRotacao = buildCropMessages('SOJA', [{ role: 'user', content: 'Quero rotacionar minha soja e saber onde escoar.' }], 'low_ticket', 'soja', 'indefinido', false, {});
+    assert.match(promptSojaRotacao[0].content, /ROTAÇÃO DE CULTURAS, ÁGUA NO SOLO \(NASA\) E ESCOAMENTO/);
+    assert.match(promptSojaRotacao[0].content, /NÃO trave pedindo variedade — chame 'planejar_rotacao_nasa' direto/);
+
+    const intentCompartilhado = interpretarMensagemRotacao(zapTexto);
+    assert.ok(intentCompartilhado);
+    assert.equal(intentCompartilhado.tipo, 'plano_compartilhado');
+    assert.equal(intentCompartilhado.cidade, 'Rio Verde');
+    assert.equal(intentCompartilhado.culturaAnterior, 'Soja');
+    assert.ok(intentCompartilhado.escoamentoInfo);
+    assert.match(intentCompartilhado.resposta, /Plano de Rotação NASA para Rio Verde/);
+
+    const intentComando = interpretarMensagemRotacao('ROTACAO Jataí milho escoamento', 'Rio Verde', 'soja');
+    assert.deepEqual(intentComando, {
+        tipo: 'comando_rotacao',
+        cidade: 'Jataí',
+        culturaAnterior: 'milho',
+        prioridade: 'escoamento'
+    });
+
+    const numTesteOffline = '5562999900001';
+    try {
+        const updatedLocal = atualizarPerfilLocal(numTesteOffline, {
+            city: 'Cristalina',
+            selected_crop: 'feijao',
+            notaAppend: 'Plano #1 NASA (Cristalina)'
+        });
+        assert.equal(updatedLocal.city, 'Cristalina');
+        assert.equal(updatedLocal.selected_crop, 'feijao');
+        assert.match(updatedLocal.notes, /Cristalina/);
+    } finally {
+        assert.equal(limparPerfilLocal(numTesteOffline), 1);
+    }
 
     console.log('✅ Todos os testes do motor NASA de rotação, WhatsApp, fala adaptativa, guardrails, CSVs e API HTTP passaram!');
 }

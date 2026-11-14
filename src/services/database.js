@@ -1,12 +1,14 @@
 import { supabase } from '../config/supabase.js';
+import { atualizarPerfilLocal, limparPerfilLocal } from '../middlewares/subscription.js';
 
 export async function salvarCulturaEVariedade(whatsappNumber, cultura, variedade) {
-    try {
-        const updateData = { selected_crop: cultura };
-        if (variedade) {
-            updateData.crop_variety = variedade;
-        }
+    const updateData = { selected_crop: cultura };
+    if (variedade) {
+        updateData.crop_variety = variedade;
+    }
+    try { atualizarPerfilLocal(whatsappNumber, updateData); } catch {}
 
+    try {
         const { error } = await supabase
             .from('profiles')
             .update(updateData)
@@ -24,6 +26,8 @@ export async function salvarCulturaEVariedade(whatsappNumber, cultura, variedade
 }
 
 export async function salvarCidade(whatsappNumber, cidade) {
+    try { atualizarPerfilLocal(whatsappNumber, { city: cidade }); } catch {}
+
     try {
         const { error } = await supabase
             .from('profiles')
@@ -43,6 +47,8 @@ export async function salvarCidade(whatsappNumber, cidade) {
 
 // Memória de longo prazo: anotações acumuladas sobre a lavoura do produtor
 export async function salvarNota(whatsappNumber, nota) {
+    try { atualizarPerfilLocal(whatsappNumber, { notaAppend: nota }); } catch {}
+
     try {
         const { data: profile } = await supabase
             .from('profiles')
@@ -70,7 +76,8 @@ export async function salvarNota(whatsappNumber, nota) {
     }
 }
 
-export async function setProactiveOptin(whatsappNumber, optin) {    try {
+export async function setProactiveOptin(whatsappNumber, optin) {
+    try {
         const { error } = await supabase
             .from('profiles')
             .update({ proactive_optin: optin })
@@ -89,6 +96,8 @@ export async function setProactiveOptin(whatsappNumber, optin) {    try {
 
 // Apaga o perfil do próprio usuário (autoatendimento de privacidade)
 export async function apagarPerfil(whatsappNumber) {
+    try { limparPerfilLocal(whatsappNumber); } catch {}
+
     try {
         const { error } = await supabase
             .from('profiles')

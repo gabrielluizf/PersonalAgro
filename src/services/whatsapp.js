@@ -3,7 +3,7 @@ import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
-import { setProactiveOptin, salvarNota, apagarPerfil } from './database.js';
+import { setProactiveOptin, salvarNota, salvarCidade, salvarCulturaEVariedade, apagarPerfil } from './database.js';
 import { apagarDadosLocais } from './opsStore.js';
 import { listarRegistros, registrosParaCSV } from './field.js';
 import { verificarAbuso } from './abuso.js';
@@ -12,7 +12,9 @@ import { gerarOuReusarPix, intencaoAtiva } from './cobranca.js';
 import { extrairEmail, validarCpf } from './pagamentos.js';
 import { registrarUsoRecurso, resumoUso, deveNudge, marcarNudge, deveTransicao, marcarTransicao, contarDegradado, textoNudge, textoTransicao, textoPitch, marcarQueroVip, temQueroVip, limparQueroVip, parecePagamento } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
-import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage } from './ai.js';
+import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao } from './ai.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp } from './rotation.js';
+import { registrarSinalAnonimo } from './communitySignals.js';
 
 const userSessions = new Map();
 const processingUsers = new Set();
@@ -279,6 +281,7 @@ export async function connectToWhatsApp() {
 📸 Manda FOTO de planta doente ou animal ferido que eu analiso
 🎙️ Manda ÁUDIO falando que eu te entendo e respondo em áudio
 🌦️ Clima 7 dias e lua pra plantar: "vai chover amanhã em Itaguaru?"
+🛰️ Rotação NASA + Escoamento: "colhi soja em Rio Verde, o que planto agora?" ou mande ROTACAO
 💰 Cotação CEASA de hoje: "quanto tá o tomate?"
 🐄 Gado de corte e leite: carrapato, pastagem, ordenha, raças
 💳 Crédito Pronaf: te explico as linhas e o que o banco pede
@@ -403,6 +406,7 @@ export async function connectToWhatsApp() {
 📸 *Manda uma FOTO* da planta doente → eu digo o que é e como resolver
 🎙️ *Manda um ÁUDIO* → eu te escuto e te respondo falando
 🌦️ *Clima com 7 dias de previsão* + a fase da lua certa pra plantar
+🛰️ *Rotação NASA + Escoamento*: "colhi soja em Rio Verde, o que planto agora?" ou mande ROTACAO
 💰 *Preço da CEASA* na hora: "quanto tá o tomate?"
 🐄 *Gado de corte e leite*: carrapato, pastagem, ordenha, raças
 💳 *Crédito Pronaf*: te explico as linhas e o que o banco pede
@@ -532,6 +536,54 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
             // Mantém apenas as últimas 10 mensagens para economizar tokens
             if (history.length > 10) {
                 history.shift();
+            }
+
+            const rotacaoIntent = interpretarMensagemRotacao(textContext, check.city, check.selectedCrop);
+            if (rotacaoIntent) {
+                let respostaRotacao = '';
+                if (rotacaoIntent.tipo === 'plano_compartilhado') {
+                    try { await salvarCidade(whatsappNumber, rotacaoIntent.cidade); } catch {}
+                    if (rotacaoIntent.culturaAnterior) {
+                        try { await salvarCulturaEVariedade(whatsappNumber, rotacaoIntent.culturaAnterior); } catch {}
+                    }
+                    try { await salvarNota(whatsappNumber, `Plano #1 NASA (${rotacaoIntent.cidade}): ${rotacaoIntent.planoTop1}`); } catch {}
+                    respostaRotacao = rotacaoIntent.resposta;
+                } else if (rotacaoIntent.tipo === 'comando_rotacao') {
+                    try { registrarUsoRecurso(undefined, whatsappNumber, 'rotacao'); } catch {}
+                    const r = await avaliarRotacaoNasa({
+                        cidade: rotacaoIntent.cidade,
+                        cultura_anterior: rotacaoIntent.culturaAnterior,
+                        prioridade: rotacaoIntent.prioridade
+                    });
+                    try { await salvarCidade(whatsappNumber, r.contexto?.municipio?.split(' - ')[0] || rotacaoIntent.cidade); } catch {}
+                    try {
+                        registrarSinalAnonimo({
+                            municipioKey: r.contexto?.municipio_key,
+                            culturaAnterior: r.contexto?.cultura_anterior,
+                            prioridade: r.contexto?.prioridade,
+                            planoEscolhido: r.ranking?.[0]?.titulo
+                        });
+                    } catch {}
+                    respostaRotacao = `${formatarRotacaoWhatsApp(r)}\n\nQuer mudar cidade, colheita ou prioridade? Ex: *ROTACAO Jataí milho escoamento*`;
+                }
+
+                history.push({ role: 'assistant', content: respostaRotacao });
+                if (history.length > 10) history.shift();
+
+                if (msgType === 'audioMessage' && !check.degraded) {
+                    const audioPath = await generateAudioResponse(respostaRotacao);
+                    if (audioPath) {
+                        await sock.sendMessage(sender, {
+                            audio: { url: audioPath },
+                            mimetype: 'audio/mpeg',
+                            ptt: true
+                        }, { quoted: msg });
+                        safeUnlink(audioPath);
+                        return;
+                    }
+                }
+                await sendHumanLike(sock, sender, respostaRotacao, msg);
+                return;
             }
 
             const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes, isAudio: msgType === 'audioMessage' });

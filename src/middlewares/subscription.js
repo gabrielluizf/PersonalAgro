@@ -15,6 +15,37 @@ function isNetworkError(error) {
     return /fetch failed|enotfound|eai_again|econnreset|etimedout|network|socket|timeout/.test(msg);
 }
 
+/**
+ * Atualiza campos de perfil no armazenamento local de contingência (usado quando o Supabase está inacessível).
+ */
+export function atualizarPerfilLocal(whatsappNumber, patch = {}) {
+    if (!whatsappNumber || !patch || typeof patch !== 'object') return null;
+    const agora = new Date();
+    let reg = quotaLocal.list((r) => r.numero === whatsappNumber)[0];
+    if (!reg) {
+        reg = quotaLocal.add({
+            numero: whatsappNumber,
+            messages_used: 0,
+            quota_reset_at: new Date(agora.getTime() + CYCLE_DAYS * 24 * 60 * 60 * 1000).toISOString()
+        });
+    }
+    const { notaAppend, ...rest } = patch;
+    const finalPatch = { ...rest };
+    if (notaAppend) {
+        const anteriores = String(reg.notes || '').split('\n').filter(Boolean);
+        finalPatch.notes = [...anteriores, `- ${notaAppend}`].slice(-10).join('\n');
+    }
+    return quotaLocal.update(reg.id, finalPatch);
+}
+
+/**
+ * Remove os dados locais de perfil e cota do usuário (LGPD).
+ */
+export function limparPerfilLocal(whatsappNumber) {
+    if (!whatsappNumber) return 0;
+    return quotaLocal.removeByUser(whatsappNumber);
+}
+
 function checkLocalQuota(whatsappNumber, isNewLead = false) {
     const agora = new Date();
     let reg = quotaLocal.list((r) => r.numero === whatsappNumber)[0];
@@ -32,7 +63,14 @@ function checkLocalQuota(whatsappNumber, isNewLead = false) {
         reg = { ...reg, messages_used: 0, quota_reset_at: nextReset };
     }
     const used = reg.messages_used || 0;
-    const base = { selectedCrop: 'indefinido', userVariety: 'indefinido', city: null, notes: null, isNew: isNewLead, offline: true };
+    const base = {
+        selectedCrop: reg.selected_crop || 'indefinido',
+        userVariety: reg.crop_variety || 'indefinido',
+        city: reg.city || null,
+        notes: reg.notes || null,
+        isNew: isNewLead,
+        offline: true
+    };
     if (used < FREE_MONTHLY_QUOTA) {
         quotaLocal.update(reg.id, { messages_used: used + 1 });
         return { allowed: true, planType: 'low_ticket', degraded: false, remaining: FREE_MONTHLY_QUOTA - used - 1, ...base };
