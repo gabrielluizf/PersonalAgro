@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
+import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
 import { setProactiveOptin, salvarNota, salvarCidade, salvarCulturaEVariedade, apagarPerfil } from './database.js';
@@ -118,6 +119,26 @@ function caminhoCsvCaderno(numero) {
     return path.join(tmpDir, `caderno_${seguro}.csv`);
 }
 
+function arquivarSessaoExpirada() {
+    const authDir = path.resolve('auth_info_baileys');
+    if (!fs.existsSync(authDir)) return;
+    const backupDir = path.resolve('backups');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const destino = path.join(backupDir, `auth_expired_${Date.now()}`);
+    try {
+        fs.renameSync(authDir, destino);
+    } catch {
+        try {
+            fs.cpSync(authDir, destino, { recursive: true });
+            fs.rmSync(authDir, { recursive: true, force: true });
+        } catch (err) {
+            console.error('⚠️ Falha ao arquivar sessão expirada:', err.message);
+            return;
+        }
+    }
+    console.log(`⚠️ Sessão WhatsApp expirada (401). Backup movido para ${destino}; gerando novo QR Code...`);
+}
+
 export async function connectToWhatsApp() {
     // Configura o salvamento da sessão
     const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys');
@@ -145,21 +166,27 @@ export async function connectToWhatsApp() {
             currentQR = qr;
             console.log('Escaneie o QR Code abaixo para conectar:');
             qrcode.generate(qr, { small: true });
+            QRCode.toFile(path.resolve('qrcode.png'), qr, { width: 480, margin: 2 }).catch(() => {});
         }
 
         if (connection === 'close') {
+            currentQR = null;
             const statusCode = (lastDisconnect?.error)?.output?.statusCode;
-            const shouldReconnect = statusCode !== 401; // 401 = sessão deslogada
-            console.log('Conexão fechada. Reconectando...', shouldReconnect);
-            if (shouldReconnect) {
-                // Backoff progressivo para não martelar o servidor em caso de instabilidade
-                const delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
-                reconnectAttempts++;
-                setTimeout(connectToWhatsApp, delay);
+            if (statusCode === 401) {
+                arquivarSessaoExpirada();
+                reconnectAttempts = 0;
+                setTimeout(connectToWhatsApp, 2000);
+                return;
             }
+            console.log('Conexão fechada. Reconectando...', true);
+            // Backoff progressivo para não martelar o servidor em caso de instabilidade
+            const delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
+            reconnectAttempts++;
+            setTimeout(connectToWhatsApp, delay);
         } else if (connection === 'open') {
             reconnectAttempts = 0;
             currentQR = null;
+            safeUnlink(path.resolve('qrcode.png'));
             console.log('✅ WhatsApp conectado com sucesso!');
         }
     });
