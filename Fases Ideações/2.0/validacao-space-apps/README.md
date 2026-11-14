@@ -9,6 +9,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 3. [02 — Kit Completo de Validação (Roteiro de 5 min e Fichas)](02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md) — Mapa de Suposições, Cartão de Teste pré-definido, roteiro palavra por palavra e Ficha de Evidências (`v1 → v2`).
 4. [03 — Roteiro de Pitch (3 min) e Demonstração Ao Vivo](03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md) — fala cronometrada para os jurados e plano de demo (`/rotacao` + WhatsApp).
 5. [04 — Divisão de Tasks para os 3 Programadores](04-DIVISAO-DE-TASKS-3-DEVS.md) — partilha por arquivos isolados (zero conflito de Git), checklists individuais e cronograma em 4 sprints.
+6. [05 — Proposta do Pitch & Consolidação das Ideias](05-PROPOSTA-DO-PITCH-E-CONSOLIDACAO-DE-IDEIAS.md) — visão executiva de todos os pilares implementados (NASA, Rotação, Escoamento, Adaptação de Fala e Guardrails), estrutura dos 6 slides e Q&A dos jurados.
 
 ## Atalhos Relacionados no Repositório
 

@@ -534,7 +534,7 @@ Agora sim, me conta: *o que tá pegando aí na tua lavoura?* 👊`;
                 history.shift();
             }
 
-            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes });
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes, isAudio: msgType === 'audioMessage' });
             
             // Extrai imagem de produto (marcador [PRODUCT_IMAGE:url])
             let productImage = null;

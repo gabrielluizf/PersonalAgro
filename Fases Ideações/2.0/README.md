@@ -16,3 +16,4 @@ Esta pasta reúne a estratégia, a análise crítica, a arquitetura técnica, os
 - [02 — Roteiro de Teste (5 min) e Ficha de Evidências](validacao-space-apps/02-KIT-VALIDACAO-THAYNARA-ROTEIRO-E-FICHAS.md)
 - [03 — Roteiro de Pitch e Demo Ao Vivo](validacao-space-apps/03-ROTEIRO-PITCH-E-DEMO-AO-VIVO.md)
 - [04 — Divisão de Tasks para os 3 Programadores (Zero Conflito)](validacao-space-apps/04-DIVISAO-DE-TASKS-3-DEVS.md)
+- [05 — Proposta do Pitch & Consolidação das Ideias](validacao-space-apps/05-PROPOSTA-DO-PITCH-E-CONSOLIDACAO-DE-IDEIAS.md)
