@@ -20,6 +20,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 - [`versoes-pitch/skynet-2-pitch.md`](versoes-pitch/skynet-2-pitch.md) — **Skynet 2** (roteiro alternativo #2 com comparativo "A Balança" + alertas técnicos).
 - [`versoes-pitch/slide-1-gamma.md`](versoes-pitch/slide-1-gamma.md) — **Slide 1** (prompt Gamma #1 alinhado à Skynet 1).
 - [`versoes-pitch/slide-2-gamma.md`](versoes-pitch/slide-2-gamma.md) — **Slide 2** (prompt Gamma #2 alinhado à Skynet 2 + comparativo com Slide 1).
+- [`versoes-pitch/pitch-ideia-3.3.3.md`](versoes-pitch/pitch-ideia-3.3.3.md) — **Pitch Ideia 3.3.3** (versão definitiva no framework VC 5 atos + Bot de Lucro + Tabela "A Balança" por resultados + Prompt Gamma adaptado 100% ao código real).
 
 ## Atalhos Relacionados no Repositório
 
