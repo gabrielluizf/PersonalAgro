@@ -13,7 +13,7 @@
 
 ---
 
-## 2. Roteiro Cronometrado de 3 Minutos *(~382 palavras · Ritmo Calmo)*
+## 2. Roteiro Cronometrado de 3 Minutos *(~398 palavras · Ritmo Calmo)*
 
 ### `0:00 – 0:40` · Gancho & Agitação *(Problema → Consequência no Prato)*
 > *"Você já se perguntou por que o tomate ou o feijão disparam de preço no mercado? Esse custo começa na roça do **Seu José**, pequeno produtor do Cerrado goiano. Segundo o IBGE, **83,6%** dos agricultores familiares no Centro-Oeste não têm assistência técnica — no Brasil, mais de **80%** ficam sem apoio. Sem dinheiro para agrônomo e sem ferramenta simples, quem produz nossa comida **planta no escuro**, na sorte. Quando o clima falha, o prejuízo fica com ele e o preço sobe pra você."*
@@ -21,16 +21,16 @@
 ### `0:40 – 1:20` · A Solução *(O Tradutor · "Zero Curva de Aprendizado" · Cadastro Invisível)*
 > *"Para acabar com esse apagão, criamos o PersonalAgro — o **Zé Agro**. Não somos mais um app com gráfico difícil: somos um **tradutor** dos satélites da **NASA** e da ciência da **Embrapa**, onde **96%** dos produtores já estão — no **WhatsApp**. É **Zero Curva de Aprendizado** com **cadastro invisível**: sem baixar nada, sem senha e sem formulário. Ele só manda um áudio falando a cidade e o que colheu, e recebe a resposta falada na hora."*
 
-### `1:20 – 2:15` · O Clímax & Diferencial *("Bot de Lucro": Rotação + Escoamento + Prints Reais)*
-> *"E o Zé Agro não é um bot de clima — é um **bot de lucro**. Diferente do ChatGPT comum, que pode chutar resposta genérica, um **motor matemático** cruza água na raiz da **NASA**, chuva de 14 dias, solo da **Embrapa** e **escoamento regional**.*
+### `1:20 – 2:15` · O Clímax & Diferencial *("Bot de Lucro": Saúde do Solo + Escoamento + Prints Reais)*
+> *"E o Zé Agro não é um bot de clima — é um **bot de lucro**. **Enquanto as IAs genéricas dão palpites teóricos, o Zé Agro entrega a matemática da região e do solo dele:** um **motor matemático** cruza água na raiz da **NASA**, chuva de 14 dias, perfil da **Embrapa** e **escoamento regional**.*
 >
-> *(Passando os prints reais — `print-01` + áudio)*: *ele pergunta: 'Colhi soja em Rio Verde, compensa plantar de novo?'. O Zé Agro alerta pragas na mesma raiz, mostra **47%** de umidade com chuva boa chegando, indica **Braquiária → Soja → Milho**, calcula o custo na área dele e aponta **onde vender perto — cooperativas locais, CEASA-GO ou PAA/PNAE**. Solo protegido e lucro na mão."*
+> *(Passando os prints reais — `print-01` + áudio)*: *ele pergunta: 'Colhi soja em Rio Verde, compensa plantar de novo?'. O Zé Agro alerta pragas na mesma raiz, mostra **47%** de umidade com chuva boa chegando e **entrega a estratégia de rotação ideal para não esgotar o solo** — como **Braquiária, Soja e Milho**. Ele **não diz apenas o que plantar**: ele **planeja a saúde da terra**, estima o custo para a área dele e aponta **onde vender perto — cooperativa local, CEASA-GO ou compras públicas da merenda escolar, como PAA e PNAE**."*
 
 ### `2:15 – 2:40` · A Prova *(`v1 → v2` em 6 Polos de Goiás)*
 > *"Isso já foi validado: cerca de **20 pessoas em Goiás** testaram a v1 e comprovaram o alívio de ter informação confiável e gratuita sem consultoria cara. Ouvindo o campo, evoluímos para a **v2** — com áudio natural, NASA, rotação, custo e escoamento rodando ao vivo para **6 polos de Goiás**."*
 
 ### `2:40 – 3:00` · Oferta B2B2C Contextual & Fechamento *(QR Code)*
-> *"Para o pequeno produtor é **100% gratuito**. Nossa monetização é **B2B2C Contextual**: cooperativas, revendas e parceiros do agro pagam para aparecer somente quando o produtor pede cotação do insumo certo — sem nunca interferir na ciência da NASA e da Embrapa. Ciência espacial virando lucro no campo. Apontem a câmera para o QR Code e testem agora!"*
+> *"Para o pequeno produtor é **100% gratuito**. Nossa monetização é **B2B2C Contextual**: cooperativas, revendas e parceiros do agro pagam para aparecer somente quando o produtor pede cotação do insumo certo — **sem nunca interferir na ciência da NASA e da Embrapa**. Ciência espacial virando lucro no campo. Apontem a câmera para o QR Code e testem agora!"*
 
 ---
 
@@ -69,23 +69,23 @@ Slide 3: A Solução (VISUAL CLARO / ALÍVIO — O Tradutor)
   • Autoridade Científica: NASA POWER/GIBS + Open-Meteo 14d + Embrapa Cerrados + Mercado Local.
 
 Slide 4: O Clímax — Um Bot de Lucro (Como Funciona)
-- Título: Não é só Clima. É Gestão de Solo + Lucro Regional.
+- Título: Não é só Clima. É Saúde da Terra + Lucro Regional.
 - Diagrama simples em 3 blocos:
   1. Captação NASA & Clima: umidade na zona da raiz (GWETROOT), chuva recente, calor extremo e previsão de 14 dias.
-  2. Motor Matemático Determinístico: calcula rotação ideal, conservação de água, palhada e custo na área do produtor (a IA traduz, nunca chuta número).
-  3. Escoamento Inteligente: mostra onde vender na região para lucrar mais (Cooperativas, CEASA-GO, PAA/PNAE).
+  2. Estratégia de Rotação (Motor Determinístico): planeja a saúde da terra para não esgotar o solo e estima o custo na área do produtor (a IA traduz, nunca chuta número).
+  3. Escoamento Inteligente: mostra onde vender perto para lucrar mais (Cooperativas, CEASA-GO e compras públicas da merenda escolar — PAA/PNAE).
 
 Slide 5: Demonstração Prática (Prints Reais no WhatsApp)
 - Título: De um Áudio a um Plano de Lucro em Segundos
 - Layout com 3 espaços limpos reservados (placeholders visuais) para colar prints reais de WhatsApp:
   • Print 1 (Entrada sem barreira): "Colhi soja em Rio Verde, compensa plantar de novo?"
-  • Print 2 (Diagnóstico real): Umidade 47% + alerta de pragas na raiz + rotação tangível (Braquiária → Soja → Milho) + compradores na BR-060 / COMIGO.
+  • Print 2 (Diagnóstico real): Umidade 47% + alerta de pragas na raiz + estratégia de rotação para não esgotar o solo (Braquiária → Soja → Milho) + compradores na BR-060 / COMIGO.
   • Print 3 (Áudio + Gestão): Troca em áudio natural + cálculo de custo estimado para a área.
 
 Slide 6: Diferencial Competitivo — "A Balança" (RESULTADOS, não apenas features)
 - Título: Por que PersonalAgro Vence na Roça?
 - Criar uma Tabela Comparativa focada em RESULTADO para o produtor:
-  • vs. ChatGPT Comum → "Texto genérico que pode chutar" VS. "Cálculo auditável com NASA, Embrapa e compradores de Goiás".
+  • vs. IAs Genéricas (ChatGPT) → "Palpites teóricos e texto solto" VS. "Matemática da região e do solo (NASA + Embrapa + mercado de Goiás)".
   • vs. Apps Agro & Painéis Técnicos → "Menus, senhas e gráficos difíceis" VS. "Zero fricção: falou no áudio do WhatsApp, já sai a decisão".
   • vs. Plantar na Tentativa → "Risco de perder semente e não ter comprador" VS. "Solo protegido + escoamento certo na região".
 
