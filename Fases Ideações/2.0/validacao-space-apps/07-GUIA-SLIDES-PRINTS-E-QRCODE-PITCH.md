@@ -69,3 +69,26 @@ Se quiser colocar uma sequência contínua de **4 balões recentes** (já com o 
 4. Deixar duas abas abertas no navegador do notebook do palco:
    * Aba 1: `http://localhost:3000/rotacao` (mapa satélite NASA + ranking `#1 #2 #3`)
    * Aba 2: `http://localhost:3000/testar` (QR Code gigante pronto para o telão)
+
+---
+
+## 5. Como Mostrar as Fontes de Dados no Slide Sem Ficar Técnico
+
+**Sim — vale muito colocar as fontes visíveis no slide (principalmente destacando a NASA como fonte principal), mas com linguagem humana para todo mundo entender e sem transformar a fala em aula técnica.**
+
+### Regra de Ouro para o Slide (Visual vs. Fala)
+* **O slide** mostra os **nomes oficiais** em um rodapé limpo ou em 4 caixinhas visuais (dá credibilidade imediata para jurados técnicos e da NASA).
+* **A sua voz** fala apenas em **português simples** o que cada fonte faz pelo produtor (sem falar *API, JSON, GWETROOT, endpoint* na apresentação principal).
+
+### Texto Pronto para Colar no Slide 2 ou no Rodapé do Slide 3 *(Fontes Reais)*
+> **De onde vêm os dados do Zé Agro?** *(Sem achismo de IA)*
+>
+> * 🛰️ **NASA Earth (Fonte Principal — NASA POWER, MODIS e SMAP):** enxerga a água guardada na raiz, a chuva recente e o calor no campo.
+> * 🌦️ **Previsão Climática 14 dias (Open-Meteo):** mostra se vai chover ou evaporar água nas próximas duas semanas.
+> * 🌱 **Embrapa Cerrados:** orienta qual planta protege o solo do Cerrado, devolve nutrientes e corta pragas.
+> * 🏪 **Mercado Regional (CEASA-GO, PAA/PNAE e Cooperativas):** mostra onde e para quem o pequeno produtor vende a safra perto da cidade dele.
+
+### Fala Pronta de 10 Segundos *(Para Todo Mundo Entender)*
+> *"A nossa inteligência artificial não chuta resposta: ela traduz **quatro fontes reais** para o produtor — primeiro os **satélites da NASA**, que mostram quanta água tem na terra e o calor da região; depois a **previsão de chuva** dos próximos 14 dias; a ciência da **Embrapa** para o solo do Cerrado; e os **compradores locais** de Goiás."*
+
+*(Se um jurado técnico perguntar no Q&A "quais dados da NASA vocês consomem exatamente?", só aí você responde: **NASA POWER** (`GWETROOT`, `GWETTOP`, `PRECTOTCORR`, `T2M_MAX`, radiação) e tiles ao vivo do **NASA GIBS** com **MODIS NDVI** e **SMAP Soil Moisture**.)*
