@@ -14,7 +14,8 @@ Esta pasta centraliza todos os **sites oficiais, APIs abertas, arquivos CSV pron
 | [csv/previsao_14d_open_meteo_goias.csv](csv/previsao_14d_open_meteo_goias.csv) | Previsão diária para os próximos 14 dias (84 linhas: chuva, temperaturas e evapotranspiração `ET0` FAO) | Balanço hídrico futuro por município |
 | [csv/solos_cerrado_goias.csv](csv/solos_cerrado_goias.csv) | Perfis agronômicos de solo do Cerrado usados no motor | Referência de capacidade de água disponível (CAD) e compactação |
 | [csv/culturas_embrapa_cerrado.csv](csv/culturas_embrapa_cerrado.csv) | Catálogo com 11 culturas e plantas de cobertura (família, ciclo, demanda hídrica, N fixado, palhada, raiz, pragas) | Base técnica para análise de rotação |
-| [json/catalogo_agronomico_cerrado.json](json/catalogo_agronomico_cerrado.json) | JSON consolidado com solos, culturas, resumo municipal e simulações de referência | Insumo único para integrações externas ou testes |
+| [csv/canais_escoamento_polos_goias.csv](csv/canais_escoamento_polos_goias.csv) | Corredores rodoviários/ferroviários, distância média e compradores locais por cultura nos 6 polos de Goiás | Liquidez regional e planejamento de escoamento dentro da rotação |
+| [json/catalogo_agronomico_cerrado.json](json/catalogo_agronomico_cerrado.json) | JSON consolidado com solos, culturas, canais de escoamento, resumo municipal e simulações de referência | Insumo único para integrações externas ou testes |
 
 ---
 

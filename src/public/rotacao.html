@@ -538,6 +538,15 @@
       margin-bottom: 10px;
     }
 
+    .outflow-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.83rem;
+      margin-bottom: 10px;
+    }
+
     .reasons-list {
       padding-left: 18px;
       font-size: 0.84rem;
@@ -651,7 +660,7 @@
           <div class="chips" id="chipsPrioridade">
             <button type="button" class="chip active" data-val="agua">💧 Economizar Água<small>Segurar seca</small></button>
             <button type="button" class="chip" data-val="solo">🌱 Recuperar Solo<small>Adubo e palhada</small></button>
-            <button type="button" class="chip" data-val="renda">💰 Renda Rápida<small>Fluxo de caixa</small></button>
+            <button type="button" class="chip" data-val="renda">💰 Renda &amp; Escoamento<small>Caixa e venda fácil</small></button>
             <button type="button" class="chip" data-val="pragas">🛡️ Quebrar Pragas<small>Cortar doenças</small></button>
           </div>
         </div>
@@ -917,8 +926,9 @@
       document.getElementById('descSolo').textContent = c.solo_resumo;
 
       const altas = (p.culturas_em_alta || []).slice(0, 3).join(', ');
+      const corredorTxt = c.corredor_logistico ? ` · Eixo logístico: ${c.corredor_logistico}.` : '';
       document.getElementById('textoRegional').textContent =
-        `${p.alerta_fitossanitario} Culturas em destaque na região: ${altas} (${p.total_relatos_regiao || 0} relatos regionais).`;
+        `${p.alerta_fitossanitario} Culturas em destaque na região: ${altas} (${p.total_relatos_regiao || 0} relatos regionais)${corredorTxt}`;
 
       // Monocultura
       const m = res.risco_monocultura;
@@ -965,6 +975,15 @@
               </div>
 
               <div class="window-box"><strong>🗓️ Quando entrar:</strong> ${escapeHtml(item.janela_plantio)}</div>
+              ${
+                item.escoamento
+                  ? `<div class="outflow-box">
+                      <strong>🚚 Escoamento em ${escapeHtml(c.municipio)} (${escapeHtml(item.escoamento.nivel_liquidez)} · ~${escapeHtml(item.escoamento.distancia_media_km)} km):</strong>
+                      ${escapeHtml(item.escoamento.canal_recomendado)}<br/>
+                      <small style="color: var(--muted);">🛣️ ${escapeHtml(item.escoamento.corredor_logistico)} — ${escapeHtml(item.escoamento.condicao_estrada_colheita)}</small>
+                    </div>`
+                  : ''
+              }
               <ul class="reasons-list">${motivosHtml}</ul>
 
               ${

@@ -1,5 +1,5 @@
 {
-  "atualizado_em": "2026-11-14T13:22:09.014Z",
+  "atualizado_em": "2026-11-14T13:36:26.392Z",
   "fontes": {
     "nasa": "NASA POWER Agroclimatology API (community=AG)",
     "previsao": "Open-Meteo 14-day FAO ET0 Forecast"
@@ -251,6 +251,110 @@
       ]
     }
   },
+  "canais_escoamento_goias": {
+    "rio_verde": {
+      "municipio_key": "rio_verde",
+      "nome": "Rio Verde",
+      "corredor_rodoviario": "BR-060 / BR-452 (Polo Agroindustrial Sudoeste)",
+      "distancia_media_entrega_km": 28,
+      "compradores_principais": "Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho",
+      "canais_por_cultura": {
+        "soja": "Cooperativas locais (COMIGO), tradings na BR-060 e esmagadoras de óleo/farelo.",
+        "milho": "Usinas de etanol de milho, fábricas de ração avícola/suína e cooperativas locais.",
+        "feijao": "Empacotadoras do Sudoeste Goiano e atacado regional via BR-060 rumo a Goiânia/DF.",
+        "sorgo": "Confinamentos bovinos, granjas integradas de aves/suínos e fábricas de ração do polo.",
+        "mandioca": "Feiras regionais, agroindústrias de farinha/polvilho e atacado do Sudoeste.",
+        "gergelim": "Cerealistas exportadoras no corredor BR-060/BR-364 e processadoras de grãos.",
+        "girassol": "Esmagadoras regionais de óleo vegetal, fábricas de ração e sementeiras.",
+        "tomate": "Indústrias de polpa do eixo GO/DF e centrais de abastecimento via BR-060."
+      }
+    },
+    "jatai": {
+      "municipio_key": "jatai",
+      "nome": "Jataí",
+      "corredor_rodoviario": "BR-364 / BR-158 (Corredor Sudoeste–Ferrovia Norte-Sul)",
+      "distancia_media_entrega_km": 35,
+      "compradores_principais": "Armazéns graneleiros, usinas de etanol de milho, confinamentos e tradings",
+      "canais_por_cultura": {
+        "soja": "Armazéns graneleiros na BR-364, tradings e terminal multimodal Ferrovia Norte-Sul (Rio Verde/São Simão).",
+        "milho": "Usinas de etanol de milho na região e fábricas de ração animal do Sudoeste.",
+        "feijao": "Beneficiadoras de grãos de Jataí/Rio Verde e atacado interestadual pela BR-364.",
+        "sorgo": "Confinamentos de gado de corte e indústrias de ração animal no eixo BR-364/BR-158.",
+        "mandioca": "Agroindústrias locais de farinha e abastecimento direto ao varejo regional.",
+        "gergelim": "Tradings exportadoras de grãos especiais e cerealistas do Sudoeste Goiano.",
+        "girassol": "Unidades de extração de óleo e suplementação proteica para pecuária intensiva.",
+        "tomate": "Atacado regional e CEASA-GO por carga fracionada via BR-060/BR-364."
+      }
+    },
+    "cristalina": {
+      "municipio_key": "cristalina",
+      "nome": "Cristalina",
+      "corredor_rodoviario": "BR-040 / BR-050 (Eixo Brasília–Sudeste)",
+      "distancia_media_entrega_km": 25,
+      "compradores_principais": "Beneficiadoras de feijão/sementes, agroindústrias de processados e atacado do DF",
+      "canais_por_cultura": {
+        "soja": "Cooperativas do Entorno/Cristalina, sementeiras certificadas e esmagadoras pela BR-040.",
+        "milho": "Indústrias de alimentos, granjas do DF/Entorno e cooperativas locais (COACIL).",
+        "feijao": "Beneficiadoras e empacotadoras de Cristalina/Unaí com entrega direta para DF e Sudeste.",
+        "sorgo": "Pecuária leiteira do Entorno do DF e confinamentos ao longo da BR-040.",
+        "mandioca": "Centrais de abastecimento do DF (CEASA-DF) e agroindústrias de minimamente processados.",
+        "gergelim": "Cerealistas do Planalto Central com escoamento rápido pelo eixo BR-040/BR-050.",
+        "girassol": "Extratoras de óleo do Entorno e mistura para silagem/ração leiteira regional.",
+        "tomate": "Agroindústrias de extrato/molho e CEASA-DF a menos de 130 km pela BR-040."
+      }
+    },
+    "itaguaru": {
+      "municipio_key": "itaguaru",
+      "nome": "Itaguaru",
+      "corredor_rodoviario": "GO-070 / BR-153 (Vale do São Patrício–Goiânia)",
+      "distancia_media_entrega_km": 45,
+      "compradores_principais": "CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras",
+      "canais_por_cultura": {
+        "soja": "Cerealistas e armazéns do eixo Jaraguá/Anápolis/Inhumas pela GO-070 e BR-153.",
+        "milho": "Laticínios e pecuária leiteira do Vale do São Patrício (silagem/ração) e avícolas locais.",
+        "feijao": "CEASA-GO, compras públicas PAA/PNAE (merenda escolar/CONAB) e empacotadores de Itaberaí/Goiânia.",
+        "sorgo": "Silagem e grão para propriedades leiteiras e pequenos confinamentos da região.",
+        "mandioca": "Farinheiras artesanais, descascadoras locais, CEASA-GO e chamadas públicas PNAE/CONAB.",
+        "gergelim": "Cooperativas da agricultura familiar e atacadistas de alimentos naturais em Goiânia/Anápolis.",
+        "girassol": "Fábricas de ração do Vale do São Patrício e apicultura/óleos artesanais.",
+        "tomate": "Box atacadistas na CEASA-GO pela GO-070 e redes de varejo da Grande Goiânia."
+      }
+    },
+    "anapolis": {
+      "municipio_key": "anapolis",
+      "nome": "Anápolis",
+      "corredor_rodoviario": "BR-153 / BR-060 / Ferrovia Norte-Sul (Porto Seco & DAIA)",
+      "distancia_media_entrega_km": 20,
+      "compradores_principais": "Agroindústrias do DAIA, empacotadoras, Porto Seco Centro-Oeste e CEASA-GO",
+      "canais_por_cultura": {
+        "soja": "Esmagadoras e terminal ferroviário do Porto Seco (DAIA) conectados à BR-153/BR-060.",
+        "milho": "Agroindústrias de derivados de milho no DAIA, avícolas regionais e escoamento ferroviário.",
+        "feijao": "Empacotadoras e distribuidoras atacadistas de Anápolis com escoamento direto para DF e Goiânia.",
+        "sorgo": "Fábricas de ração animal no eixo Anápolis–Leopoldo de Bulhões e pecuária intensiva.",
+        "mandioca": "Indústrias de alimentos/congelados em Anápolis–Goiânia e CEASA-GO.",
+        "gergelim": "Indústrias alimentícias, panificação no DAIA e exportação conteinerizada via Porto Seco.",
+        "girassol": "Processadoras de óleo/ingredientes alimentícios no polo industrial e fábricas de ração.",
+        "tomate": "Agroindústrias processadoras do eixo Goiânia–Anápolis e abastecimento rápido pela BR-060."
+      }
+    },
+    "goiania": {
+      "municipio_key": "goiania",
+      "nome": "Goiânia",
+      "corredor_rodoviario": "BR-153 / BR-060 / GO-020 (CEASA-GO e Região Metropolitana)",
+      "distancia_media_entrega_km": 18,
+      "compradores_principais": "CEASA-GO, redes de supermercados, panificação/congelados e programas PAA/PNAE",
+      "canais_por_cultura": {
+        "soja": "Cerealistas e armazéns do cinturão metropolitano na BR-060/BR-153.",
+        "milho": "Varejo de milho verde/pamonharias, fábricas de ração e atacado da Região Metropolitana.",
+        "feijao": "CEASA-GO, redes supermercadistas da capital e entregas institucionais PAA/PNAE.",
+        "sorgo": "Pecuária leiteira do cinturão verde metropolitano e indústrias de nutrição animal na BR-153.",
+        "mandioca": "CEASA-GO, indústrias de mandioca congelada/à vácuo e merenda escolar (PNAE).",
+        "gergelim": "Redes de panificação, lojas de produtos naturais e distribuidoras atacadistas na capital.",
+        "girassol": "Processadoras alimentícias e extratoras regionais na Região Metropolitana.",
+        "tomate": "Entrega direta no pavilhão da CEASA-GO (BR-153) e redes hortifrúti de Goiânia."
+      }
+    }
+  },
   "resumo_municipios": [
     {
       "municipio_key": "rio_verde",
@@ -417,7 +521,9 @@
         "solo": "Terra Arenosa (Seca Rápido)",
         "solo_key": "arenoso_seco",
         "solo_resumo": "Esquenta e seca rápido nos veranicos; exige raiz profunda e palhada contínua.",
-        "prioridade": "agua"
+        "prioridade": "agua",
+        "corredor_logistico": "BR-060 / BR-452 (Polo Agroindustrial Sudoeste)",
+        "compradores_principais": "Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho"
       },
       "leitura_nasa": {
         "data_referencia": "2026-11-11",
@@ -462,10 +568,12 @@
           "Ferrugem-asiática",
           "Percevejo-marrom"
         ],
+        "risco_escoamento": "Colher Soja junto com toda a região concentra a saída no mesmo pico, disputa caminhão e pressiona o frete e o preço.",
         "motivos": [
           "Mantém as mesmas raízes na mesma profundidade, favorecendo Ferrugem-asiática e Percevejo-marrom.",
           "Com 22 dias de calor forte e raiz em 47%, solo sem alternância perde até 22% de umidade útil.",
-          "Pressão elevada de cigarrinha-do-milho e percevejo-marrom relatada na região — evitar repetir gramínea em sequência direta."
+          "Pressão elevada de cigarrinha-do-milho e percevejo-marrom relatada na região — evitar repetir gramínea em sequência direta.",
+          "Colher Soja junto com toda a região concentra a saída no mesmo pico, disputa caminhão e pressiona o frete e o preço."
         ]
       },
       "ranking": [
@@ -481,6 +589,17 @@
           "profundidade_raiz_max_cm": 160,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+44.6 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 90,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Soja",
+            "corredor_logistico": "BR-060 / BR-452 (Polo Agroindustrial Sudoeste)",
+            "distancia_media_km": 28,
+            "compradores_polo": "Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho",
+            "canal_recomendado": "Cooperativas locais (COMIGO), tradings na BR-060 e esmagadoras de óleo/farelo.",
+            "condicao_estrada_colheita": "Planeje embarque pela BR-060 / BR-452 (Polo Agroindustrial Sudoeste) monitorando a umidade superficial (44%).",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Soja da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,
@@ -525,6 +644,17 @@
           "profundidade_raiz_max_cm": 160,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+44.6 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 95,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Gergelim",
+            "corredor_logistico": "BR-060 / BR-452 (Polo Agroindustrial Sudoeste)",
+            "distancia_media_km": 28,
+            "compradores_polo": "Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho",
+            "canal_recomendado": "Cerealistas exportadoras no corredor BR-060/BR-364 e processadoras de grãos.",
+            "condicao_estrada_colheita": "Ciclo de ~95 dias permite colher fora do pico de chuva pesada e do apagão de caminhões.",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Soja da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,
@@ -569,6 +699,17 @@
           "profundidade_raiz_max_cm": 140,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+44.6 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 95,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Sorgo Granífero",
+            "corredor_logistico": "BR-060 / BR-452 (Polo Agroindustrial Sudoeste)",
+            "distancia_media_km": 28,
+            "compradores_polo": "Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho",
+            "canal_recomendado": "Confinamentos bovinos, granjas integradas de aves/suínos e fábricas de ração do polo.",
+            "condicao_estrada_colheita": "Ciclo de ~105 dias permite colher fora do pico de chuva pesada e do apagão de caminhões.",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Soja da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,
@@ -616,7 +757,9 @@
         "solo": "Terra Cansada / Sem Palhada",
         "solo_key": "degradado_compactado",
         "solo_resumo": "Pouca matéria orgânica e camada dura; precisa de descompactação biológica e nitrogênio.",
-        "prioridade": "solo"
+        "prioridade": "solo",
+        "corredor_logistico": "GO-070 / BR-153 (Vale do São Patrício–Goiânia)",
+        "compradores_principais": "CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras"
       },
       "leitura_nasa": {
         "data_referencia": "2026-11-11",
@@ -661,10 +804,12 @@
           "Cigarrinha-do-milho",
           "Lagarta-do-cartucho"
         ],
+        "risco_escoamento": "Colher Milho junto com toda a região concentra a saída no mesmo pico, disputa caminhão e pressiona o frete e o preço.",
         "motivos": [
           "Mantém as mesmas raízes na mesma profundidade, favorecendo Cigarrinha-do-milho e Lagarta-do-cartucho.",
           "Com 21 dias de calor forte e raiz em 46%, solo sem alternância perde até 12% de umidade útil.",
-          "Relatos de cigarrinha no milho e déficit de cobertura morta em áreas inclinadas."
+          "Relatos de cigarrinha no milho e déficit de cobertura morta em áreas inclinadas.",
+          "Colher Milho junto com toda a região concentra a saída no mesmo pico, disputa caminhão e pressiona o frete e o preço."
         ]
       },
       "ranking": [
@@ -680,6 +825,17 @@
           "profundidade_raiz_max_cm": 130,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+75.8 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 92,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Milho",
+            "corredor_logistico": "GO-070 / BR-153 (Vale do São Patrício–Goiânia)",
+            "distancia_media_km": 45,
+            "compradores_polo": "CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras",
+            "canal_recomendado": "Laticínios e pecuária leiteira do Vale do São Patrício (silagem/ração) e avícolas locais.",
+            "condicao_estrada_colheita": "Planeje embarque pela GO-070 / BR-153 (Vale do São Patrício–Goiânia) monitorando a umidade superficial (44%).",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Banana da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,
@@ -724,6 +880,17 @@
           "profundidade_raiz_max_cm": 130,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+75.8 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 92,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Mandioca",
+            "corredor_logistico": "GO-070 / BR-153 (Vale do São Patrício–Goiânia)",
+            "distancia_media_km": 45,
+            "compradores_polo": "CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras",
+            "canal_recomendado": "Farinheiras artesanais, descascadoras locais, CEASA-GO e chamadas públicas PNAE/CONAB.",
+            "condicao_estrada_colheita": "Planeje embarque pela GO-070 / BR-153 (Vale do São Patrício–Goiânia) monitorando a umidade superficial (44%).",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Banana da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,
@@ -768,6 +935,17 @@
           "profundidade_raiz_max_cm": 160,
           "quebra_ciclo_imediata": true,
           "janela_plantio": "Janela favorável nos próximos 14 dias (+75.8 mm de saldo hídrico sobre a evaporação), desde que plante sobre palhada.",
+          "escoamento": {
+            "indice_facilidade": 92,
+            "nivel_liquidez": "Alta Liquidez no Polo",
+            "cultura_comercial_foco": "Gergelim",
+            "corredor_logistico": "GO-070 / BR-153 (Vale do São Patrício–Goiânia)",
+            "distancia_media_km": 45,
+            "compradores_polo": "CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras",
+            "canal_recomendado": "Cooperativas da agricultura familiar e atacadistas de alimentos naturais em Goiânia/Anápolis.",
+            "condicao_estrada_colheita": "Ciclo de ~95 dias permite colher fora do pico de chuva pesada e do apagão de caminhões.",
+            "alerta_saturacao_frete": "Evita concentrar toda a venda na mesma semana das lavouras de Banana da região."
+          },
           "etapas_detalhadas": [
             {
               "ordem": 1,

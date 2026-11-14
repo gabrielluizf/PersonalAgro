@@ -673,14 +673,14 @@ const TOOLS = [
         type: 'function',
         function: {
             name: 'planejar_rotacao_nasa',
-            description: 'Gera um ranking de rotação e sucessão de culturas de 3 etapas cruzando umidade do solo na raiz (NASA POWER), chuva prevista para 14 dias, tipo de solo e prioridade do produtor (agua, solo, renda ou pragas). Use quando o produtor perguntar o que plantar depois da colheita, como fazer rotação de culturas, recuperar terra cansada ou economizar água.',
+            description: 'Gera um ranking de rotação e sucessão de culturas de 3 etapas cruzando umidade do solo na raiz (NASA POWER), chuva prevista para 14 dias, tipo de solo, prioridade do produtor (agua, solo, renda, escoamento ou pragas) e canais reais de escoamento e liquidez da safra nos polos de Goiás. Use quando o produtor perguntar o que plantar depois da colheita, como fazer rotação de culturas, recuperar terra cansada, economizar água ou como escoar culturas alternativas.',
             parameters: {
                 type: 'object',
                 properties: {
                     cidade: { type: 'string', description: 'Município de Goiás (ex: Rio Verde, Jataí, Cristalina, Itaguaru, Anápolis, Goiânia). Se ausente, usa a cidade salva do produtor quando houver.' },
                     cultura_anterior: { type: 'string', description: 'O que estava plantado por último ou acabou de colher (ex: soja, milho, feijao, mandioca, tomate, pasto_fraco).' },
                     tipo_solo: { type: 'string', description: 'Opcional: argiloso_fertil, medio_cerrado, arenoso_seco ou degradado_compactado.' },
-                    prioridade: { type: 'string', description: 'Opcional: agua, solo, renda ou pragas. Padrão: agua.' }
+                    prioridade: { type: 'string', description: 'Opcional: agua, solo, renda, escoamento ou pragas. Padrão: agua.' }
                 },
                 required: ['cultura_anterior']
             }

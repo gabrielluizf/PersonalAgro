@@ -299,6 +299,112 @@ const PLANOS_CANDIDATOS = [
     }
 ];
 
+// Canais reais de escoamento, liquidez regional e corredores logísticos por polo de Goiás
+export const CANAIS_ESCOAMENTO_GOIAS = {
+    rio_verde: {
+        municipio_key: 'rio_verde',
+        nome: 'Rio Verde',
+        corredor_rodoviario: 'BR-060 / BR-452 (Polo Agroindustrial Sudoeste)',
+        distancia_media_entrega_km: 28,
+        compradores_principais: 'Cooperativas (COMIGO), esmagadoras, confinamentos e usinas de etanol de milho',
+        canais_por_cultura: {
+            soja: 'Cooperativas locais (COMIGO), tradings na BR-060 e esmagadoras de óleo/farelo.',
+            milho: 'Usinas de etanol de milho, fábricas de ração avícola/suína e cooperativas locais.',
+            feijao: 'Empacotadoras do Sudoeste Goiano e atacado regional via BR-060 rumo a Goiânia/DF.',
+            sorgo: 'Confinamentos bovinos, granjas integradas de aves/suínos e fábricas de ração do polo.',
+            mandioca: 'Feiras regionais, agroindústrias de farinha/polvilho e atacado do Sudoeste.',
+            gergelim: 'Cerealistas exportadoras no corredor BR-060/BR-364 e processadoras de grãos.',
+            girassol: 'Esmagadoras regionais de óleo vegetal, fábricas de ração e sementeiras.',
+            tomate: 'Indústrias de polpa do eixo GO/DF e centrais de abastecimento via BR-060.'
+        }
+    },
+    jatai: {
+        municipio_key: 'jatai',
+        nome: 'Jataí',
+        corredor_rodoviario: 'BR-364 / BR-158 (Corredor Sudoeste–Ferrovia Norte-Sul)',
+        distancia_media_entrega_km: 35,
+        compradores_principais: 'Armazéns graneleiros, usinas de etanol de milho, confinamentos e tradings',
+        canais_por_cultura: {
+            soja: 'Armazéns graneleiros na BR-364, tradings e terminal multimodal Ferrovia Norte-Sul (Rio Verde/São Simão).',
+            milho: 'Usinas de etanol de milho na região e fábricas de ração animal do Sudoeste.',
+            feijao: 'Beneficiadoras de grãos de Jataí/Rio Verde e atacado interestadual pela BR-364.',
+            sorgo: 'Confinamentos de gado de corte e indústrias de ração animal no eixo BR-364/BR-158.',
+            mandioca: 'Agroindústrias locais de farinha e abastecimento direto ao varejo regional.',
+            gergelim: 'Tradings exportadoras de grãos especiais e cerealistas do Sudoeste Goiano.',
+            girassol: 'Unidades de extração de óleo e suplementação proteica para pecuária intensiva.',
+            tomate: 'Atacado regional e CEASA-GO por carga fracionada via BR-060/BR-364.'
+        }
+    },
+    cristalina: {
+        municipio_key: 'cristalina',
+        nome: 'Cristalina',
+        corredor_rodoviario: 'BR-040 / BR-050 (Eixo Brasília–Sudeste)',
+        distancia_media_entrega_km: 25,
+        compradores_principais: 'Beneficiadoras de feijão/sementes, agroindústrias de processados e atacado do DF',
+        canais_por_cultura: {
+            soja: 'Cooperativas do Entorno/Cristalina, sementeiras certificadas e esmagadoras pela BR-040.',
+            milho: 'Indústrias de alimentos, granjas do DF/Entorno e cooperativas locais (COACIL).',
+            feijao: 'Beneficiadoras e empacotadoras de Cristalina/Unaí com entrega direta para DF e Sudeste.',
+            sorgo: 'Pecuária leiteira do Entorno do DF e confinamentos ao longo da BR-040.',
+            mandioca: 'Centrais de abastecimento do DF (CEASA-DF) e agroindústrias de minimamente processados.',
+            gergelim: 'Cerealistas do Planalto Central com escoamento rápido pelo eixo BR-040/BR-050.',
+            girassol: 'Extratoras de óleo do Entorno e mistura para silagem/ração leiteira regional.',
+            tomate: 'Agroindústrias de extrato/molho e CEASA-DF a menos de 130 km pela BR-040.'
+        }
+    },
+    itaguaru: {
+        municipio_key: 'itaguaru',
+        nome: 'Itaguaru',
+        corredor_rodoviario: 'GO-070 / BR-153 (Vale do São Patrício–Goiânia)',
+        distancia_media_entrega_km: 45,
+        compradores_principais: 'CEASA-GO, compras públicas PAA/PNAE (merenda/CONAB), feiras, laticínios e farinheiras',
+        canais_por_cultura: {
+            soja: 'Cerealistas e armazéns do eixo Jaraguá/Anápolis/Inhumas pela GO-070 e BR-153.',
+            milho: 'Laticínios e pecuária leiteira do Vale do São Patrício (silagem/ração) e avícolas locais.',
+            feijao: 'CEASA-GO, compras públicas PAA/PNAE (merenda escolar/CONAB) e empacotadores de Itaberaí/Goiânia.',
+            sorgo: 'Silagem e grão para propriedades leiteiras e pequenos confinamentos da região.',
+            mandioca: 'Farinheiras artesanais, descascadoras locais, CEASA-GO e chamadas públicas PNAE/CONAB.',
+            gergelim: 'Cooperativas da agricultura familiar e atacadistas de alimentos naturais em Goiânia/Anápolis.',
+            girassol: 'Fábricas de ração do Vale do São Patrício e apicultura/óleos artesanais.',
+            tomate: 'Box atacadistas na CEASA-GO pela GO-070 e redes de varejo da Grande Goiânia.'
+        }
+    },
+    anapolis: {
+        municipio_key: 'anapolis',
+        nome: 'Anápolis',
+        corredor_rodoviario: 'BR-153 / BR-060 / Ferrovia Norte-Sul (Porto Seco & DAIA)',
+        distancia_media_entrega_km: 20,
+        compradores_principais: 'Agroindústrias do DAIA, empacotadoras, Porto Seco Centro-Oeste e CEASA-GO',
+        canais_por_cultura: {
+            soja: 'Esmagadoras e terminal ferroviário do Porto Seco (DAIA) conectados à BR-153/BR-060.',
+            milho: 'Agroindústrias de derivados de milho no DAIA, avícolas regionais e escoamento ferroviário.',
+            feijao: 'Empacotadoras e distribuidoras atacadistas de Anápolis com escoamento direto para DF e Goiânia.',
+            sorgo: 'Fábricas de ração animal no eixo Anápolis–Leopoldo de Bulhões e pecuária intensiva.',
+            mandioca: 'Indústrias de alimentos/congelados em Anápolis–Goiânia e CEASA-GO.',
+            gergelim: 'Indústrias alimentícias, panificação no DAIA e exportação conteinerizada via Porto Seco.',
+            girassol: 'Processadoras de óleo/ingredientes alimentícios no polo industrial e fábricas de ração.',
+            tomate: 'Agroindústrias processadoras do eixo Goiânia–Anápolis e abastecimento rápido pela BR-060.'
+        }
+    },
+    goiania: {
+        municipio_key: 'goiania',
+        nome: 'Goiânia',
+        corredor_rodoviario: 'BR-153 / BR-060 / GO-020 (CEASA-GO e Região Metropolitana)',
+        distancia_media_entrega_km: 18,
+        compradores_principais: 'CEASA-GO, redes de supermercados, panificação/congelados e programas PAA/PNAE',
+        canais_por_cultura: {
+            soja: 'Cerealistas e armazéns do cinturão metropolitano na BR-060/BR-153.',
+            milho: 'Varejo de milho verde/pamonharias, fábricas de ração e atacado da Região Metropolitana.',
+            feijao: 'CEASA-GO, redes supermercadistas da capital e entregas institucionais PAA/PNAE.',
+            sorgo: 'Pecuária leiteira do cinturão verde metropolitano e indústrias de nutrição animal na BR-153.',
+            mandioca: 'CEASA-GO, indústrias de mandioca congelada/à vácuo e merenda escolar (PNAE).',
+            gergelim: 'Redes de panificação, lojas de produtos naturais e distribuidoras atacadistas na capital.',
+            girassol: 'Processadoras alimentícias e extratoras regionais na Região Metropolitana.',
+            tomate: 'Entrega direta no pavilhão da CEASA-GO (BR-153) e redes hortifrúti de Goiânia.'
+        }
+    }
+};
+
 let baselineCache = null;
 
 function carregarBaseline() {
@@ -364,6 +470,7 @@ export function normalizarPrioridade(input) {
     if (clean.includes('agua') || clean.includes('sec') || clean.includes('chuv')) return 'agua';
     if (clean.includes('solo') || clean.includes('terra') || clean.includes('adub') || clean.includes('palha')) return 'solo';
     if (clean.includes('prag') || clean.includes('doen') || clean.includes('cigar') || clean.includes('nemat')) return 'pragas';
+    if (clean.includes('escoa') || clean.includes('vend') || clean.includes('fret') || clean.includes('mercad') || clean.includes('comerc')) return 'escoamento';
     if (clean.includes('rend') || clean.includes('dinheir') || clean.includes('lucr') || clean.includes('caix')) return 'renda';
     return 'agua';
 }
@@ -400,6 +507,7 @@ export function listarMunicipiosGoias() {
     return Object.values(baseline.municipios).map((m) => {
         const umidade = classificarUmidadeRaiz(m.gwetroot_atual);
         const calor = classificarCalor(m.dias_calor_extremo_30d, m.temp_max_media_30d);
+        const canal = CANAIS_ESCOAMENTO_GOIAS[m.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
         return {
             ...m,
             caixa_agua_solo_pct: umidade.pct,
@@ -408,6 +516,8 @@ export function listarMunicipiosGoias() {
             resumo_umidade: umidade.resumo,
             status_calor: calor.nivel,
             resumo_calor: calor.resumo,
+            corredor_logistico: canal.corredor_rodoviario,
+            compradores_principais: canal.compradores_principais,
             pulso_regional: obterPulsoRegional(m.municipio_key)
         };
     });
@@ -438,6 +548,7 @@ function avaliarMonocultura(anterior, nasa, solo, pulso) {
     risco = Math.min(96, risco);
 
     const perdaAguaEstimada = solo.key === 'arenoso_seco' || anterior.aporte_palhada_t_ha < 3.5 ? '-22%' : '-12%';
+    const riscoEscoamento = `Colher ${anterior.nome} junto com toda a região concentra a saída no mesmo pico, disputa caminhão e pressiona o frete e o preço.`;
 
     return {
         cultura: anterior.nome,
@@ -445,17 +556,55 @@ function avaliarMonocultura(anterior, nasa, solo, pulso) {
         nivel_risco: risco >= 75 ? 'Risco Alto' : 'Risco Moderado-Alto',
         perda_agua_estimada: perdaAguaEstimada,
         pragas_em_risco: anterior.pragas_comuns.slice(0, 2),
+        risco_escoamento: riscoEscoamento,
         motivos: [
             `Mantém as mesmas raízes na mesma profundidade, favorecendo ${anterior.pragas_comuns.slice(0, 2).join(' e ')}.`,
             `Com ${nasa.dias_calor_extremo_30d} dias de calor forte e raiz em ${rootPct}%, solo sem alternância perde até ${perdaAguaEstimada.replace('-', '')} de umidade útil.`,
-            pulso.alerta_fitossanitario
+            pulso.alerta_fitossanitario,
+            riscoEscoamento
         ]
+    };
+}
+
+function calcularEscoamentoPlano(plano, { nasa, pulso }) {
+    const etapas = plano.etapas.map((k) => CULTURAS_CERRADO[k]);
+    const e1 = etapas[0];
+    const culturaFoco = etapas.find((c) => c.retorno_economico >= 3) || e1;
+    const canal = CANAIS_ESCOAMENTO_GOIAS[nasa.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
+    const topRegional = String((pulso?.culturas_em_alta || ['Soja'])[0] || 'Soja');
+    const topRegionalNorm = topRegional.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const focoNomeBaseNorm = culturaFoco.nome.split(' ')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const foraSaturacaoTop1 = !topRegionalNorm.includes(focoNomeBaseNorm) && !topRegionalNorm.includes(culturaFoco.key);
+
+    let indice = 72;
+    indice += canal.distancia_media_entrega_km <= 30 ? 6 : 3;
+    if (e1.ciclo_dias <= 110) indice += 8;
+    if (nasa.gwettop_atual < 0.65) indice += 4;
+    if (foraSaturacaoTop1) indice += 5;
+
+    const indice_facilidade = Math.max(62, Math.min(96, Math.round(indice)));
+    const umidSupPct = Math.round((nasa.gwettop_atual || 0) * 100);
+
+    return {
+        indice_facilidade,
+        nivel_liquidez: indice_facilidade >= 82 ? 'Alta Liquidez no Polo' : 'Boa Saída Regional',
+        cultura_comercial_foco: culturaFoco.nome,
+        corredor_logistico: canal.corredor_rodoviario,
+        distancia_media_km: canal.distancia_media_entrega_km,
+        compradores_polo: canal.compradores_principais,
+        canal_recomendado: canal.canais_por_cultura[culturaFoco.key] || canal.compradores_principais,
+        condicao_estrada_colheita:
+            culturaFoco.ciclo_dias <= 110
+                ? `Ciclo de ~${culturaFoco.ciclo_dias} dias permite colher fora do pico de chuva pesada e do apagão de caminhões.`
+                : `Planeje embarque pela ${canal.corredor_rodoviario} monitorando a umidade superficial (${umidSupPct}%).`,
+        alerta_saturacao_frete: `Evita concentrar toda a venda na mesma semana das lavouras de ${topRegional} da região.`
     };
 }
 
 function pontuarPlano(plano, contexto) {
     const { anterior, nasa, solo, prioridade, pulso } = contexto;
     const [e1, e2, e3] = plano.etapas.map((k) => CULTURAS_CERRADO[k]);
+    const escoamento = calcularEscoamentoPlano(plano, { nasa, pulso });
 
     const quebraImediata = e1.familia !== anterior.familia;
     const quebraInterna = e1.familia !== e2.familia && e2.familia !== e3.familia;
@@ -493,8 +642,8 @@ function pontuarPlano(plano, contexto) {
         score += e1.tolerancia_seca * 2.5 + Math.min(6, palhadaTotal * 0.35) - (e1.demanda_agua_mm > 500 ? 6 : 0);
     } else if (prioridade === 'solo') {
         score += (balancoN > 0 ? Math.min(8, balancoN / 15) : -3) + Math.min(7, palhadaTotal * 0.4) + (raizMax >= 120 ? 4 : 0);
-    } else if (prioridade === 'renda') {
-        score += retornoMedio * 3 + (e1.retorno_economico >= 4 ? 5 : -2);
+    } else if (prioridade === 'renda' || prioridade === 'escoamento') {
+        score += retornoMedio * 3 + (e1.retorno_economico >= 4 ? 5 : -2) + Math.round((escoamento.indice_facilidade - 75) * 0.25);
     } else if (prioridade === 'pragas') {
         score += (quebraImediata ? 8 : -8) + (quebraInterna ? 6 : 0) + (temQuebraNematoides ? 6 : 0);
     }
@@ -532,6 +681,7 @@ function pontuarPlano(plano, contexto) {
         profundidade_raiz_max_cm: raizMax,
         quebra_ciclo_imediata: quebraImediata,
         janela_plantio: calcularJanelaPlantio(nasa, e1),
+        escoamento,
         etapas_detalhadas: plano.etapas.map((k, idx) => ({
             ordem: idx + 1,
             momento: plano.rotulos[idx],
@@ -562,6 +712,7 @@ export async function avaliarRotacaoNasa({
     const solo = SOLOS_CERRADO[soloKey] || SOLOS_CERRADO.medio_cerrado;
     const prioKey = normalizarPrioridade(prioridade);
     const pulso = obterPulsoRegional(nasa.municipio_key);
+    const canal = CANAIS_ESCOAMENTO_GOIAS[nasa.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
 
     const umidade = classificarUmidadeRaiz(nasa.gwetroot_atual);
     const calor = classificarCalor(nasa.dias_calor_extremo_30d, nasa.temp_max_media_30d);
@@ -594,7 +745,9 @@ export async function avaliarRotacaoNasa({
             solo: solo.nome,
             solo_key: solo.key,
             solo_resumo: solo.resumo,
-            prioridade: prioKey
+            prioridade: prioKey,
+            corredor_logistico: canal.corredor_rodoviario,
+            compradores_principais: canal.compradores_principais
         },
         leitura_nasa: {
             data_referencia: nasa.data_referencia_nasa,
@@ -639,6 +792,9 @@ export function formatarRotacaoWhatsApp(r) {
         `*#1 Recomendado (${top1.score_resiliencia}/100):* ${top1.titulo}`,
         `• Economia de água estimada: +${top1.economia_agua_pct}% | Palhada: ${top1.palhada_t_ha} t/ha | Nitrogênio: ${sinalN} kg/ha`,
         `• Quando entrar: ${top1.janela_plantio}`,
+        top1.escoamento
+            ? `🚚 Escoamento (${top1.escoamento.cultura_comercial_foco} · ~${top1.escoamento.distancia_media_km} km): ${top1.escoamento.canal_recomendado}`
+            : '',
         top2 ? `\n*#2 Alternativa (${top2.score_resiliencia}/100):* ${top2.titulo}` : ''
     ].filter(Boolean).join('\n');
 }

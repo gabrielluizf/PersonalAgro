@@ -17,7 +17,9 @@ Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact
 
 ### 1:25 – 2:10 · Demonstração Rápida (1 Fluxo Completo)
 > *(Mostrar a tela `/rotacao` ou o WhatsApp do Zé Agro em ação):*
-> *"O produtor escolhe a cidade em Goiás, o último cultivo, o tipo de terra e sua prioridade — por exemplo, economizar água em Rio Verde após colher soja. Na hora, comparamos o risco de repetir a monocultura com um **Ranking Numerado (#1, #2, #3)** de rotação em 3 etapas, mostrando água conservada no solo, cobertura de palhada, saldo de nitrogênio e a janela exata para plantar. Tudo isso alimenta anonimamente um termômetro regional sem expor nenhum dado pessoal do produtor."*
+> *"O produtor escolhe a cidade em Goiás, o último cultivo, o tipo de terra e sua prioridade — por exemplo, economizar água em Rio Verde após colher soja. Na hora, comparamos o risco de repetir a monocultura com um **Ranking Numerado (#1, #2, #3)** de rotação em 3 etapas, mostrando água conservada no solo, cobertura de palhada, saldo de nitrogênio e a janela exata para plantar.*
+>
+> *E fechamos a maior trava real do campo (15s de destaque): não adianta mandar o produtor plantar sorgo ou feijão para salvar o solo se ele não souber como escoar a safra. Por isso, nosso motor cruza a umidade superficial da NASA (`GWETTOP`) e o ciclo da planta com os canais reais de escoamento e liquidez de cada polo de Goiás — mostrando a rotação que recupera a terra, colhe fora do lamaçal e já tem comprador local. Tudo isso alimenta anonimamente um termômetro regional sem expor nenhum dado pessoal do produtor."*
 
 ### 2:10 – 2:45 · A Prova Real (Evidência de Validação — Método Thaynara)
 > *(Preencher com os números reais coletados na Ficha de Evidências!)*

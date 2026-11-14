@@ -31,6 +31,8 @@ async function runTests() {
     const cidades = listarMunicipiosGoias();
     assert.equal(cidades.length, 6);
     assert.ok(cidades[0].caixa_agua_solo_pct > 0);
+    assert.ok(cidades[0].corredor_logistico && cidades[0].corredor_logistico.length > 5);
+    assert.ok(cidades[0].compradores_principais && cidades[0].compradores_principais.length > 5);
     const pulso = obterPulsoRegional('rio_verde');
     assert.equal(pulso.whatsapp_number, undefined);
     assert.ok(pulso.alerta_fitossanitario.length > 10);
@@ -45,6 +47,15 @@ async function runTests() {
     assert.equal(resAgua.ok, true);
     assert.equal(resAgua.ranking.length, 3);
     assert.equal(resAgua.ranking[0].posicao, 1);
+    for (const item of resAgua.ranking) {
+        assert.ok(item.escoamento, 'Cada item do ranking deve incluir o bloco de escoamento');
+        assert.ok(item.escoamento.canal_recomendado.length > 10, 'canal_recomendado deve ser preenchido');
+        assert.ok(item.escoamento.corredor_logistico.length > 5, 'corredor_logistico deve ser preenchido');
+        assert.ok(
+            item.escoamento.indice_facilidade >= 62 && item.escoamento.indice_facilidade <= 96,
+            'indice_facilidade deve estar entre 62 e 96'
+        );
+    }
     assert.notEqual(
         resAgua.ranking[0].etapas_detalhadas[0].familia,
         'leguminosa',
@@ -78,11 +89,23 @@ async function runTests() {
     });
     assert.notEqual(resPragas.ranking[0].etapas_detalhadas[0].familia, 'solanacea');
 
+    // 5b. Cenário D: Feijão em Cristalina -> foco Escoamento explícito
+    const resEscoamento = await avaliarRotacaoNasa({
+        cidade: 'Cristalina',
+        cultura_anterior: 'feijao',
+        prioridade: 'escoamento'
+    });
+    assert.equal(resEscoamento.ok, true);
+    assert.equal(resEscoamento.contexto.prioridade, 'escoamento');
+    assert.ok(resEscoamento.contexto.corredor_logistico.includes('BR-040'));
+    assert.ok(resEscoamento.ranking[0].escoamento.indice_facilidade >= 62);
+
     // 6. Formatação WhatsApp
     const zapTexto = formatarRotacaoWhatsApp(resAgua);
     assert.match(zapTexto, /Rio Verde/);
     assert.match(zapTexto, /#1 Recomendado/);
     assert.match(zapTexto, /Caixa d'água na raiz/);
+    assert.match(zapTexto, /Escoamento/);
 
     // 7. Testes HTTP na API Express (restaurando community_signals.json ao final)
     const signalsPath = path.join(ROOT, 'src/data/community_signals.json');
@@ -141,7 +164,9 @@ async function runTests() {
         const simRegJson = await simReg.json();
         assert.equal(simRegJson.ok, true);
         assert.equal(simRegJson.ranking.length, 3);
+        assert.ok(simRegJson.ranking[0].escoamento?.canal_recomendado);
         assert.match(simRegJson.whatsapp_texto, /#1 Recomendado/);
+        assert.match(simRegJson.whatsapp_texto, /Escoamento/);
         assert.equal(simRegJson.pulso_regional.total_relatos_regiao, antes + 1);
     } finally {
         server.close();
@@ -155,6 +180,7 @@ async function runTests() {
         'recursos-e-dados-nasa/csv/previsao_14d_open_meteo_goias.csv',
         'recursos-e-dados-nasa/csv/solos_cerrado_goias.csv',
         'recursos-e-dados-nasa/csv/culturas_embrapa_cerrado.csv',
+        'recursos-e-dados-nasa/csv/canais_escoamento_polos_goias.csv',
         'recursos-e-dados-nasa/json/catalogo_agronomico_cerrado.json'
     ];
     for (const rel of recursosCsvs) {

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { SOLOS_CERRADO, CULTURAS_CERRADO, avaliarRotacaoNasa } from '../src/services/rotation.js';
+import { SOLOS_CERRADO, CULTURAS_CERRADO, CANAIS_ESCOAMENTO_GOIAS, avaliarRotacaoNasa } from '../src/services/rotation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -145,7 +145,43 @@ export async function exportarRecursosNasa() {
         )
     );
 
-    // 6. JSON consolidado (solos + culturas + resumo climático + simulações de referência)
+    // 6. Canais de escoamento e liquidez regional por polo de Goiás
+    const escoamentoRows = Object.values(CANAIS_ESCOAMENTO_GOIAS).map((c) => ({
+        municipio_key: c.municipio_key,
+        nome: c.nome,
+        corredor_rodoviario: c.corredor_rodoviario,
+        distancia_media_entrega_km: c.distancia_media_entrega_km,
+        compradores_principais: c.compradores_principais,
+        escoamento_soja: c.canais_por_cultura?.soja || '',
+        escoamento_milho: c.canais_por_cultura?.milho || '',
+        escoamento_feijao: c.canais_por_cultura?.feijao || '',
+        escoamento_sorgo: c.canais_por_cultura?.sorgo || '',
+        escoamento_mandioca: c.canais_por_cultura?.mandioca || '',
+        escoamento_gergelim: c.canais_por_cultura?.gergelim || '',
+        escoamento_girassol: c.canais_por_cultura?.girassol || ''
+    }));
+    writeOut(
+        path.join(OUT_CSV, 'canais_escoamento_polos_goias.csv'),
+        buildCsv(
+            [
+                'municipio_key',
+                'nome',
+                'corredor_rodoviario',
+                'distancia_media_entrega_km',
+                'compradores_principais',
+                'escoamento_soja',
+                'escoamento_milho',
+                'escoamento_feijao',
+                'escoamento_sorgo',
+                'escoamento_mandioca',
+                'escoamento_gergelim',
+                'escoamento_girassol'
+            ],
+            escoamentoRows
+        )
+    );
+
+    // 7. JSON consolidado (solos + culturas + escoamento + resumo climático + simulações de referência)
     const [exRioVerde, exItaguaru] = await Promise.all([
         avaliarRotacaoNasa({ cidade: 'Rio Verde', cultura_anterior: 'soja', tipo_solo: 'arenoso_seco', prioridade: 'agua' }),
         avaliarRotacaoNasa({ cidade: 'Itaguaru', cultura_anterior: 'milho', tipo_solo: 'degradado_compactado', prioridade: 'solo' })
@@ -156,6 +192,7 @@ export async function exportarRecursosNasa() {
         fontes: baseline.fontes,
         solos_cerrado: SOLOS_CERRADO,
         culturas_cerrado: CULTURAS_CERRADO,
+        canais_escoamento_goias: CANAIS_ESCOAMENTO_GOIAS,
         resumo_municipios: municipiosLista.map(({ serie_ultimos_14d, previsao_14d, ...rest }) => rest),
         simulacoes_referencia: {
             rio_verde_soja_agua: exRioVerde,
@@ -173,7 +210,8 @@ export async function exportarRecursosNasa() {
         serieLinhas: serieRows.length,
         prevLinhas: prevRows.length,
         solos: solosLista.length,
-        culturas: culturasLista.length
+        culturas: culturasLista.length,
+        polosEscoamento: escoamentoRows.length
     };
 }
 
