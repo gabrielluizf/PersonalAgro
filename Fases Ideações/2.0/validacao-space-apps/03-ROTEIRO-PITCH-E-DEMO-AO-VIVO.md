@@ -23,12 +23,12 @@ Alinhado aos critérios de avaliação do **NASA Space Apps Challenge** (*Impact
 >
 > *E fechamos a maior trava real do campo (15s de destaque): não adianta mandar o produtor plantar sorgo ou feijão para salvar o solo se ele não souber como escoar a safra. Por isso, nosso motor cruza a umidade superficial da NASA (`GWETTOP`) e o ciclo da planta com os canais reais de escoamento e liquidez de cada polo de Goiás — mostrando a rotação que recupera a terra, colhe fora do lamaçal e já tem comprador local. Tudo isso alimenta anonimamente um termômetro regional sem expor nenhum dado pessoal do produtor."*
 
-### 2:10 – 2:45 · A Prova Real (Evidência de Validação — Método Thaynara)
+### 2:10 – 2:40 · A Prova Real (Evidência de Validação — Método Thaynara)
 > *(Preencher com os números reais coletados na Ficha de Evidências!)*
 > *"Não entregamos apenas código: testamos a ferramenta com **5 pessoas de fora da equipe** usando dados reais da NASA de Goiás. Na **v1**, **[X] de 5** concluíram a escolha e travaram em **[descrever ajuste real]**. Ajustamos **[o que mudaram na v2]** e, na **v2**, **[5] de 5** escolheram a rotação recomendada em menos de **[tempo]**, provando que os dados espaciais viram decisão prática de campo."*
 
-### 2:45 – 3:00 · Transparência & Visão de Futuro
-> *"Para estas 48 horas, o motor determinístico de rotação, a integração com o WhatsApp e as camadas visuais NASA GIBS rodam ao vivo, apoiados por uma base real pré-coletada dos últimos 30 dias da NASA POWER para seis polos de Goiás. Na próxima fase, esse mesmo pulso anônimo conecta safra prevista a mercados compradores e freteiros da região."*
+### 2:40 – 3:00 · Monetização B2B Contextual & Fechamento
+> *"Para o pequeno produtor o WhatsApp é gratuito. Nossa monetização é **B2B contextual**: empresas, revendas e cooperativas anunciam sementes e insumos e só são recomendadas quando o produtor entra exatamente no contexto de cotar ou precisar daquele produto na região — sem nunca interferir na decisão técnica determinística da NASA e da Embrapa. Hoje a IA, o motor NASA/GIBS e o WhatsApp já rodam ao vivo com dados reais de seis polos de Goiás."*
 
 ---
 

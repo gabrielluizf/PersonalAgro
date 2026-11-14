@@ -64,36 +64,34 @@ Em vez de entregar gráficos complexos ou exigir que o produtor saiba termos té
 
 ---
 
-## 4. Como Vamos Vender / Ganhar Dinheiro *(Modelo de Negócio)*
+## 4. Como Vamos Vender / Ganhar Dinheiro *(Modelo B2B Enxuto para Pitch de 3 Min)*
 
-Para o **pequeno produtor rural o uso inicial no WhatsApp é gratuito** — sem atrito para gerar adoção rápida em massa no campo. A monetização acontece pela ponta da cadeia que já precisa alcançar e apoiar esse produtor:
+Para o **pequeno produtor rural o uso no WhatsApp é 100% gratuito** — zero atrito para adotar. A receita vem do **B2B por Recomendação Contextual**:
 
-### Modelo 1 — B2B para Cooperativas, Revendas Agro e Agroindústrias *(Assinatura Mensal)*
-* **Quem paga:** Cooperativas regionais, lojas de insumos/sementes e agroindústrias.
-* **O que compram:** Acesso à plataforma e ao **Pulso Regional Anônimo** (dados agregados por microrregião — sem expor número, nome ou propriedade privada — mostrando o que os produtores estão consultando, onde há falta de água ou aumento de pragas e qual semente/insumo terá demanda nas próximas semanas).
-* **Retorno para quem paga:** Reduz quebra de safra dos cooperados, planeja estoque de sementes de cobertura (como braquiária, crotalária, sorgo) e antecipa compra de insumos.
+### Como funciona na prática
+* **Empresas, revendas agro, cooperativas e fabricantes de sementes/insumos** anunciam seus produtos na plataforma.
+* Em vez de jogar propaganda aleatória, o produto ou vendedor parceiro só é recomendado **quando a conversa entra exatamente no contexto em que aquele produto resolve a necessidade do produtor**:
+  * *Exemplo real:* O motor **NASA + Embrapa** recomendou *braquiária* para formar palhada ou identificou necessidade de correção de solo na região de **Uruana / Rio Verde**, e o produtor pergunta *"quanto custa pros meus hectares e onde eu encontro?"*. Nesse momento exato — e não antes — o Zé Agro recomenda a semente, bioinsumo ou fornecedor parceiro daquela microrregião.
+* **Formas de cobrança B2B:** Mensalidade para estar na rede regional verificada + **custo por lead qualificado / indicação no contexto** (o anunciante só aparece para quem já está com a decisão de plantio pronta e na cidade atendida).
+* **Complemento futuro (Pós-MVP):** Painel com o **Pulso Regional Anônimo** para cooperativas e distribuidores saberem quais insumos terão demanda na região sem expor nenhum dado pessoal do produtor.
 
-### Modelo 2 — B2G / Parcerias Institucionais *(Prefeituras, Secretarias de Agricultura e ATER Digital)*
-* **Quem paga:** Municípios e entidades de assistência técnica e extensão rural.
-* **O que compram:** Licença municipal para atender 24h via WhatsApp todos os produtores familiares da cidade e organizar o calendário de entrega para **PNAE (30% da merenda escolar)** e **PAA**.
-* **Retorno para quem paga:** Um único técnico da prefeitura passa a atender toda a zona rural com apoio climático da NASA e alertas de janela de plantio.
-
-### Modelo 3 — Comissão / Indicação Qualificada na Ponta *(Sementes, Insumos e Crédito Rural)*
-* **Como funciona:** Quando o produtor aceita a recomendação de rotação e pergunta *"quanto gasto nos meus 5 alqueires e onde compro essa semente?"* ou *"preciso de Pronaf para plantar"*, a plataforma conecta essa demanda pronta e qualificada com revendas parceiras ou correspondentes de crédito rural da região (taxa/comissão por indicação convertida).
-
-> **Dica para o Pitch de 3 minutos:** Fale primeiro da **Cooperativa / Revenda Agro (B2B + Pulso Anônimo)** e cite **Prefeituras / PAA-PNAE (B2G)** como segunda via de escala — fica claro, pé no chão e conecta diretamente com a arquitetura já construída (`communitySignals.js`).
+### Blindagem para Pergunta de Jurado *(Neutralidade Técnica)*
+> **"Quem pagar mais pode manipular a recomendação da IA?"**
+> **Não.** A escolha agronômica de rotação e manejo é **100% determinística** (NASA POWER/GIBS + Embrapa + solo) e **nunca** muda por patrocínio. O anunciante B2B só entra **depois** da recomendação técnica fechada, no contexto de orçamento/compra do insumo certo na região do produtor.
 
 ---
 
-## 5. Roteiro Cronometrado de 3 Minutos (Pronto para Falar)
+## 5. Roteiro Cronometrado de 3 Minutos *(~400 palavras faladas · Ritmo Calmo)*
+
+> **Regra de palco:** Num pitch de **3 minutos**, fale ~130 palavras por minuto e **não tente explicar tudo** — foque em *Dor (Seu José + Tomate) → Solução (Democratização via NASA + WhatsApp) → Demo rápida → Monetização B2B Contextual*.
 
 | Bloco | Tempo | Texto-Guia para o Apresentador |
 | :--- | :--- | :--- |
-| **1. Storytelling (Tomate + Seu José)** | `0:00 – 0:35` | *"Você já reparou por que o tomate ou o feijão sobem de preço do nada no mercado? Esse custo começa na roça do Seu José, pequeno produtor da agricultura familiar no Cerrado goiano. Sem estação de clima e sem agrônomo do lado — como 80% das propriedades no Brasil — ele olha para a terra seca e não sabe se planta de novo ou troca de cultura para salvar o solo."* |
-| **2. Problema & Proposta de Valor** | `0:35 – 1:05` | *"Como um produtor comum vai tomar essa decisão sem acesso fácil a dados de água no solo, clima e mercado da região dele? A nossa solução é **democratizar o acesso à informação**: colocamos os dados da NASA, a ciência da Embrapa e o mercado regional dentro de uma conversa simples por áudio ou texto no WhatsApp — exatamente na língua que o produtor entende."* |
-| **3. Como Funciona + Demo Ao Vivo** | `1:05 – 2:00` | *"Na prática funciona assim:"* (mostrar WhatsApp + `/rotacao`). *"O produtor manda um áudio comum: 'Colhi soja em Rio Verde / Uruana, compensa plantar de novo?'. Nosso motor determinístico cruza umidade da raiz (`GWETROOT`) e calor da **NASA POWER**, camadas **MODIS/SMAP**, previsão de 14 dias, solo Embrapa e escoamento real da região (CEASA-GO, PAA/PNAE e cooperativas). Em segundos ele sabe qual sequência plantar, quanto gasta na área dele e para quem vender — com opção técnica separada se um agrônomo quiser ver os números."* |
-| **4. Validação & Modelo de Negócio** | `2:00 – 2:40` | *"Para validar rápido e sem achismo, estruturamos o teste de 5 minutos em dois canais (WhatsApp e Web em 4 cliques) com registro de evidências v1→v2. E como isso se paga? O pequeno produtor entra de graça no WhatsApp; quem assina a plataforma são **cooperativas, revendas e prefeituras**, que ganham assistência 24h no campo e acesso ao nosso pulso regional anônimo de demanda e risco climático sem expor dados pessoais."* |
-| **5. Fechamento** | `2:40 – 3:00` | *"Dados espaciais da NASA só mudam o campo quando chegam ao bolso e à fala de quem está com o pé na terra. O PersonalAgro leva satélite, solo e mercado para a palma da mão do Seu José."* |
+| **1. Storytelling (Tomate + Seu José)** | `0:00 – 0:30` | *"Você já reparou por que o tomate ou o feijão sobem de preço do nada no mercado? Esse custo começa na roça do Seu José, pequeno produtor da agricultura familiar no Cerrado goiano. Como 80% das propriedades no Brasil, ele não tem agrônomo fixo nem estação de clima — olha pra terra seca depois da colheita e decide no escuro se planta de novo ou troca de cultura."* |
+| **2. Problema & Proposta de Valor** | `0:30 – 1:00` | *"Como um produtor comum vai decidir isso sem acesso fácil a dados de água no solo, clima e mercado da região? Nossa solução é **democratizar o acesso à informação**: colocamos dados de satélite da NASA, ciência da Embrapa e mercado regional numa resposta simples por **áudio ou texto no WhatsApp** — do jeito que o produtor entende."* |
+| **3. Como Funciona + Demo Ao Vivo** | `1:00 – 1:55` | *"Na prática:"* (mostrar WhatsApp + `/rotacao`). *"Ele manda um áudio comum: 'Colhi soja em Rio Verde, compensa plantar de novo?'. Nosso motor determinístico cruza umidade da raiz (`GWETROOT`) e calor da **NASA POWER**, mapas **MODIS/SMAP**, previsão de 14 dias, solo Embrapa e compradores da região (CEASA-GO, PAA/PNAE e cooperativas). Em segundos ele sabe qual sequência plantar, quanto custa na terra dele e pra quem vender — com opção técnica separada se um agrônomo quiser ver."* |
+| **4. Validação & Modelo B2B** | `1:55 – 2:40` | *"Testamos o fluxo com usuários de fora no roteiro v1→v2 para garantir clareza em menos de 2 minutos. E como monetizamos sem cobrar do pequeno produtor? Via **B2B por recomendação contextual**: empresas, revendas e cooperativas anunciam sementes e insumos e só aparecem recomendadas quando o produtor entra exatamente no contexto de precisar e cotar aquele produto na região — sem nunca interferir na decisão técnica da NASA e Embrapa."* |
+| **5. Fechamento** | `2:40 – 3:00` | *"Dados da NASA só mudam o campo quando viram decisão simples no bolso e na fala de quem planta. O PersonalAgro leva satélite, solo e mercado para a palma da mão do Seu José."* |
 
 ---
 
