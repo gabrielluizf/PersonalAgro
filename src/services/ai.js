@@ -348,25 +348,28 @@ const CULTURAS_ROTACAO_PATTERNS = [
     { key: 'milheto', re: /\b(milhet[oa]|milet[oa])\b/i }
 ];
 
-export const PERGUNTA_ROTACAO_RE = /\b(rotac\w*|sucess\w*|plantar\s+de\s*novo|plantar\s+denovo|se\s+(eu\s+)?repetir|repetir\s+(a\s+|o\s+)?(mesm[ao]|cultura|plantio|lavoura|soja|milho|feijao|mandioca|tomate|aqui|agora)|mesma\s+cultura|compensa\s+(eu\s+)?plantar|da\s+ruim\s+(eu\s+)?(plantar|repetir)|o\s+que\s+(eu\s+)?(planto|jogo\s+na\s+terra|ponho\s+na\s+terra|boto\s+na\s+terra)|o\s+que\s+plantar|(colhi|tirei|acabei\s+de\s+colher|terminei\s+de\s+colher)\b.*\b(planto|plantar|agora|depois|terra|faco)|terra\s+(ta\s+|esta\s+|anda\s+)?(cansada|fraca|judiada|seca)|solo\s+(ta\s+|esta\s+|anda\s+)?(cansado|fraco|seco)|chao\s+(ta\s+|esta\s+|anda\s+)?seco|fazer\s+palhada|descansar\s+a\s+terra|cobrir\s+(a\s+terra|o\s+solo)|o\s+que\s+aguenta\s+(sol|seca|pouca\s+agua|sem\s+chuva)|o\s+que\s+da\s+(mais\s+)?(dinheiro|lucro)\s+plantar|pra\s+quem\s+(eu\s+)?vendo|quem\s+compra|onde\s+(eu\s+)?(vendo|entrego|entregar)|achar\s+comprador|escoa\w*|liquidez)\b/i;
+export const PERGUNTA_ROTACAO_RE = /\b(rotac\w*|sucess\w*|plantar\s+de\s*novo|plantar\s+denovo|plantar\s+(?:[a-z]+\s+){0,2}(?:de\s*novo|denovo|novamente|outra\s+vez)|se\s+(eu\s+)?repetir|repetir\s+(a\s+|o\s+)?(mesm[ao]|cultura|plantio|lavoura|soja|milho|feijao|mandioca|tomate|aqui|agora)|mesma\s+cultura|compensa\s+(eu\s+)?plantar|da\s+ruim\s+(eu\s+)?(plantar|repetir)|(?:boa|melhor|qual)\s+(?:seria\s+)?(?:uma\s+)?(?:boa\s+)?(?:cultura|planta|opcao|lavoura)\s+(?:apos|depois|pra|para)|(?:apos|depois\s+d[aeo]s?)\s+(?:as?\s+|os?\s+)?colheit\w*|(?:recuperar|repor|melhorar|corrigir)\s+(?:os\s+|as\s+|o\s+|a\s+)?(?:nutrientes?|fertilidade|solo|terra|materia\s+organica)|o\s+que\s+(eu\s+)?(planto|jogo\s+na\s+terra|ponho\s+na\s+terra|boto\s+na\s+terra)|o\s+que\s+plantar|(colhi|tirei|acabei\s+de\s+colher|terminei\s+de\s+colher)\b.*\b(planto|plantar|agora|depois|terra|faco)|terra\s+(ta\s+|esta\s+|anda\s+)?(cansada|fraca|judiada|seca)|solo\s+(ta\s+|esta\s+|anda\s+)?(cansado|fraco|seco)|chao\s+(ta\s+|esta\s+|anda\s+)?seco|fazer\s+palhada|descansar\s+a\s+terra|cobrir\s+(a\s+terra|o\s+solo)|o\s+que\s+aguenta\s+(sol|seca|pouca\s+agua|sem\s+chuva)|o\s+que\s+da\s+(mais\s+)?(dinheiro|lucro)\s+plantar|pra\s+quem\s+(eu\s+)?vendo|quem\s+compra|onde\s+(eu\s+)?(vendo|entrego|entregar)|achar\s+comprador|escoa\w*|liquidez)\b/i;
 
 export function extrairContextoRotacaoPergunta(texto = '', memoryCity = null, registeredCrop = 'indefinido') {
     const norm = normSemAcento(texto);
-    const cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm))?.nome || memoryCity || 'Rio Verde';
+    const cidade = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm))?.nome
+        || detectarCidadeConversa([{ role: 'user', content: texto }], memoryCity)
+        || memoryCity
+        || 'Rio Verde';
     const culturaAnterior = CULTURAS_ROTACAO_PATTERNS.find((c) => c.re.test(norm))?.key
         || (registeredCrop && registeredCrop !== 'indefinido' ? registeredCrop : 'soja');
 
     let prioridade = 'agua';
     if (/\b(escoa|vend|comprad|entreg|cooperativ|cei?asa|fret|caminh|mercad|comerc)\w*/.test(norm)) prioridade = 'escoamento';
     else if (/\b(rend|lucr|dinheir|caix|compensa\s+mais|da\s+mais)\w*/.test(norm)) prioridade = 'renda';
-    else if (/\b(solo|terr\w*\s+(ta\s+|esta\s+|anda\s+)?(cansad|frac|judiad)|palh|adub|descansar\s+a\s+terra|cobrir)\w*/.test(norm)) prioridade = 'solo';
+    else if (/\b(solo|terr\w*\s+(ta\s+|esta\s+|anda\s+)?(cansad|frac|judiad)|palh|adub|descansar\s+a\s+terra|cobrir|nutrient|fertilidad|recuperar|repor)\w*/.test(norm)) prioridade = 'solo';
     else if (/\b(prag|doen|nemat|cigar|lagart|ferrug|mosca)\w*/.test(norm)) prioridade = 'pragas';
 
     return { cidade, culturaAnterior, prioridade };
 }
 
 const CIDADE_LIVRE_STOPWORDS = new Set([
-    'casa', 'roca', 'fazenda', 'sitio', 'chacara', 'area', 'terra', 'lote',
+    'casa', 'roca', 'fazenda', 'sitio', 'chacara', 'area', 'terra', 'lote', 'regiao',
     'goias', 'brasil', 'geral', 'hoje', 'agora', 'amanha', 'ontem', 'depois',
     'soja', 'milho', 'feijao', 'mandioca', 'tomate', 'cafe', 'banana'
 ]);
@@ -383,7 +386,7 @@ function capitalizarCidade(raw = '') {
 
 /**
  * Procura a cidade do produtor nas mensagens recentes do usuário (da mais nova para a mais antiga),
- * usando polos de Goiás e padrões naturais ("sou de ...", "moro em ...", "em ..."), com fallback para memoryCity.
+ * usando polos de Goiás e padrões naturais ("sou de ...", "moro em ...", "na região de ..."), com fallback para memoryCity.
  */
 export function detectarCidadeConversa(messageHistory = [], memoryCity = null) {
     const userMsgs = (messageHistory || [])
@@ -396,7 +399,7 @@ export function detectarCidadeConversa(messageHistory = [], memoryCity = null) {
         const polo = CIDADES_GOIAS_PATTERNS.find((c) => c.re.test(norm));
         if (polo) return polo.nome;
 
-        const mLivre = String(msg).match(/\b(?:sou\s+de|moro\s+em|aqui\s+(?:de|em)|falo\s+de|munic[ií]pio\s+de|cidade\s+de|l[aá]\s+em|plant\w*\s+em|colh\w*\s+(?:a\s+|o\s+)?[a-zÀ-ÿ]+\s+em)\s+([A-Za-zÀ-ÿ]{3,}(?:\s+[A-Za-zÀ-ÿ]{2,}){0,2}?)(?=\s*(?:[-–/,?!.]|\b(?:e|ou|mas|que|pra|para|no|na|com|depois|goi[aá]s|go)\b|$))/i);
+        const mLivre = String(msg).match(/\b(?:sou\s+de|moro\s+em|aqui\s+(?:de|em)|falo\s+de|munic[ií]pio\s+de|cidade\s+de|regi[aã]o\s+de|perto\s+de|pr[oó]ximo\s+(?:a|de)|l[aá]\s+em|plant\w*\s+(?:[a-zÀ-ÿ]+\s+){0,4}?(?:em|na\s+regi[aã]o\s+de)|colh\w*\s+(?:a\s+|o\s+)?[a-zÀ-ÿ]+\s+(?:em|na\s+regi[aã]o\s+de))\s+([A-Za-zÀ-ÿ]{3,}(?:\s+[A-Za-zÀ-ÿ]{2,}){0,2}?)(?=\s*(?:[-–/,?!.]|\b(?:e|ou|mas|que|qual|como|onde|quando|compensa|seria|pra|para|no|na|com|depois|ap[oó]s|goi[aá]s|go)\b|$))/i);
         if (mLivre?.[1]) {
             const candidata = mLivre[1].trim();
             const candNorm = normSemAcento(candidata);
@@ -1208,6 +1211,17 @@ function safeParseArgs(argsStr) {
  * Evita que o modelo trave perguntando variedade ou previsão de chuva quando já temos
  * o plano completo da NASA e os dados climáticos da cidade do produtor.
  */
+function construirFallbackPosTools({ ultimoResumoRotacao, variedadeRegistrada, climaTexto, cidade }) {
+    if (ultimoResumoRotacao) return ultimoResumoRotacao;
+    if (variedadeRegistrada?.cultura) {
+        const varTxt = variedadeRegistrada.variedade ? ` (${variedadeRegistrada.variedade})` : '';
+        const cidTxt = cidade ? ` aí em *${cidade}*` : '';
+        const trechoClima = climaTexto ? ` ${climaTexto}` : '';
+        return `Anotei aqui que você trabalha com *${variedadeRegistrada.cultura}*${varTxt}${cidTxt}.${trechoClima} Me diz em que fase tá a lavoura agora ou o que você precisa planejar pra ela!`;
+    }
+    return climaTexto || '';
+}
+
 export function resolverSaidaRotacao(rawContent, ultimoResumoRotacao, ehRotacaoConversa, estiloUsuario, climaAtualTexto = '') {
     const base = (rawContent && rawContent.trim()) || ultimoResumoRotacao || "Desculpe, não consegui formular uma resposta agora.";
     const perguntouChuva = /qual\s+(a\s+)?(sua\s+)?previs[aã]o\s+de\s+chuva/i.test(base);
@@ -1360,6 +1374,8 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
 
             let linksInjetados = '';
             let rodouRotacaoNasa = false;
+            let variedadeRegistrada = null;
+            let climaToolTexto = '';
 
             for (const toolCall of responseMessage.tool_calls) {
                 const args = safeParseArgs(toolCall.function.arguments);
@@ -1399,6 +1415,9 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                 } else if (toolCall.function.name === 'consultar_clima') {
                     console.log(`Buscando clima para: ${args.cidade}`);
                     const weatherResults = await getWeatherAndRainRisk(args.cidade);
+                    if (weatherResults?.resumo) {
+                        climaToolTexto = weatherResults.resumo;
+                    }
 
                     messages.push({
                         role: 'tool',
@@ -1409,6 +1428,7 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     console.log(`Memorizando cultura: ${args.cultura}, variedade: ${args.variedade || 'não informada'} para o número ${whatsappNumber}`);
 
                     await salvarCulturaEVariedade(whatsappNumber, args.cultura, args.variedade);
+                    variedadeRegistrada = { cultura: args.cultura, variedade: args.variedade || '' };
 
                     messages.push({
                         role: 'tool',
@@ -1573,6 +1593,12 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             // Segunda chamada no modelo barato (formatação): o raciocínio pesado
             // já foi feito — e o 20b tem cota própria separada, dobrando a folga.
             let finalContent = '';
+            const fallbackTools = construirFallbackPosTools({
+                ultimoResumoRotacao,
+                variedadeRegistrada,
+                climaTexto: climaToolTexto || memoryEnriquecida.climaAtualTexto,
+                cidade: memoryEnriquecida.city
+            });
             try {
                 const { message: finalMessage } = await chatCompletions({
                     purpose: 'format',
@@ -1581,11 +1607,11 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
                     max_tokens: 800,
                     reasoning: 'low' // só formatação do que as tools já trouxeram
                 });
-                finalContent = finalMessage?.content?.trim() || '';
+                finalContent = finalMessage?.content?.trim() || fallbackTools;
             } catch (formatErr) {
                 console.error('⚠️ Falha na etapa de formatação:', formatErr?.message || formatErr);
-                if (ultimoResumoRotacao) {
-                    finalContent = ultimoResumoRotacao;
+                if (fallbackTools) {
+                    finalContent = fallbackTools;
                 } else {
                     throw formatErr;
                 }
@@ -1594,9 +1620,9 @@ export async function generateAgroResponse(messageHistory, userPlan, userCrop, u
             const llmResponse = resolverSaidaRotacao(
                 finalContent,
                 ultimoResumoRotacao,
-                ehRotacaoConversa,
+                ehRotacaoConversa || rodouRotacaoNasa,
                 estiloUsuario,
-                memoryEnriquecida.climaAtualTexto
+                climaToolTexto || memoryEnriquecida.climaAtualTexto
             );
             return llmResponse + linksInjetados;
         }

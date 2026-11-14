@@ -220,14 +220,28 @@ async function runSimulacoes() {
     assert.equal(l5.intent?.modo, 'manejo');
     assert.equal(l5.intent?.culturaAlvo, 'braquiaria');
 
-    const resumo = [joao, maria, tecnico, pedro, livre];
+    // 6. Produtor de Uruana: pergunta real sem dizer "rotação" + recuperação de nutrientes pra soja seguinte
+    const uruana = criarEstadoUsuario('Produtor de Uruana');
+    const u1 = await enviarMensagemSimulada(
+        uruana,
+        'Olá, estou plantando soja na região de Uruana, qual seria uma boa cultura após as colheitas para recuperar os nutrientes necessários para plantar soja novamente'
+    );
+    assert.equal(u1.tipo, 'diagnostico_rotacao');
+    assert.equal(u1.baloes.length, 2);
+    assert.equal(u1.resultado.contexto.municipio_key, 'itaguaru');
+    assert.equal(u1.resultado.contexto.municipio, 'Uruana - GO');
+    assert.equal(u1.resultado.contexto.prioridade, 'solo');
+    assert.match(u1.baloes[0], /Uruana/);
+    assert.match(u1.baloes[1], /quer saber o custo ou algo do tipo/i);
+
+    const resumo = [joao, maria, tecnico, pedro, uruana, livre];
     for (const u of resumo) {
         console.log(`\n=== ${u.nome} (${u.turnos.length} turnos) ===`);
         for (const t of u.turnos) {
             console.log(`  👨‍🌾 "${t.usuario}" -> [${t.tipo}] (${t.baloes.length} balão/ões)`);
         }
     }
-    console.log('\n✅ Todas as 5 jornadas simuladas de usuários reais no WhatsApp passaram!');
+    console.log('\n✅ Todas as 6 jornadas simuladas de usuários reais no WhatsApp passaram!');
 }
 
 runSimulacoes().catch((err) => {

@@ -549,6 +549,28 @@ async function runTests() {
     assert.match(textoEscoamento, /Pra vender \*Gergelim\*/);
     assert.match(textoEscoamento, /Rio Verde/);
 
+    // Caso real Uruana ("região de Uruana" + "após as colheitas para recuperar os nutrientes ... plantar soja novamente")
+    const msgUruana = 'Olá, estou plantando soja na região de Uruana, qual seria uma boa cultura após as colheitas para recuperar os nutrientes necessários para plantar soja novamente';
+    assert.equal(detectarCidadeConversa([{ role: 'user', content: msgUruana }], null), 'Uruana');
+    assert.ok(PERGUNTA_ROTACAO_RE.test(msgUruana.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    assert.equal(conversaPedeRotacao([{ role: 'user', content: msgUruana }]), true);
+    const ctxUruana = extrairContextoRotacaoPergunta(msgUruana, null, 'indefinido');
+    assert.deepEqual(ctxUruana, { cidade: 'Uruana', culturaAnterior: 'soja', prioridade: 'solo' });
+    const resUruana = await avaliarRotacaoNasa({
+        cidade: ctxUruana.cidade,
+        cultura_anterior: ctxUruana.culturaAnterior,
+        prioridade: ctxUruana.prioridade
+    });
+    assert.equal(resUruana.contexto.municipio_key, 'itaguaru');
+    assert.equal(resUruana.contexto.municipio, 'Uruana - GO');
+    assert.ok(resUruana.contexto.corredor_logistico.includes('GO-070 / BR-153'));
+    const naturalUruana = formatarRotacaoNaturalWhatsApp(resUruana);
+    const baloesUruana = splitMessage(naturalUruana);
+    assert.equal(baloesUruana.length, 2);
+    assert.match(baloesUruana[0], /Uruana/);
+    assert.doesNotMatch(baloesUruana[0], /variedade/i);
+    assert.match(baloesUruana[1], /quer saber o custo ou algo do tipo/i);
+
     // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
     const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);
     try {

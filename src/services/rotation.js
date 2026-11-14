@@ -439,6 +439,70 @@ export function normalizarCulturaKey(input) {
     return 'soja';
 }
 
+const MAPA_CIDADES_POLO_GOIAS = {
+    // Polo Vale do São Patrício / Médio Norte (Itaguaru)
+    uruana: 'itaguaru',
+    ceres: 'itaguaru',
+    rialma: 'itaguaru',
+    jaragua: 'itaguaru',
+    itaberai: 'itaguaru',
+    goianesia: 'itaguaru',
+    rubiataba: 'itaguaru',
+    itapaci: 'itaguaru',
+    inhumas: 'itaguaru',
+    carmo_do_rio_verde: 'itaguaru',
+    // Polo Entorno / Leste / Sudeste (Cristalina)
+    luziania: 'cristalina',
+    formosa: 'cristalina',
+    catalao: 'cristalina',
+    ipameri: 'cristalina',
+    posse: 'cristalina',
+    // Polo Sudoeste Extremo (Jataí)
+    mineiros: 'jatai',
+    chapadao_do_ceu: 'jatai',
+    caiaponia: 'jatai',
+    // Polo Centro (Anápolis)
+    silvania: 'anapolis',
+    vianopolis: 'anapolis',
+    pires_do_rio: 'anapolis',
+    pirenopolis: 'anapolis',
+    neropolis: 'anapolis',
+    // Polo Metropolitana (Goiânia)
+    aparecida_de_goiania: 'goiania',
+    trindade: 'goiania',
+    senador_canedo: 'goiania',
+    bela_vista_de_goias: 'goiania'
+};
+
+function capitalizarMunicipio(raw = '') {
+    const limpo = String(raw || '')
+        .replace(/\s*[-–]\s*[A-Z]{2}\s*$/i, '')
+        .trim();
+    if (!limpo) return '';
+    return limpo
+        .split(/\s+/)
+        .map((w, i) => (i > 0 && /^(da|de|do|das|dos)$/i.test(w)
+            ? w.toLowerCase()
+            : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+        .join(' ');
+}
+
+function resolverPoloGoias(cidade, municipios = {}) {
+    const rawKey = normalizarMunicipioKey(cidade);
+    if (municipios[rawKey]) {
+        return { poloKey: rawKey, nomeExibicao: municipios[rawKey].nome };
+    }
+    const poloKey = MAPA_CIDADES_POLO_GOIAS[rawKey]
+        || Object.entries(MAPA_CIDADES_POLO_GOIAS).find(([slug]) => rawKey.includes(slug))?.[1]
+        || 'rio_verde';
+    const nomeLimpo = capitalizarMunicipio(cidade);
+    const ehNomeInformado = Boolean(nomeLimpo) && !/^(indefinid[oa]|nao\s+informad[oa])$/i.test(nomeLimpo);
+    return {
+        poloKey,
+        nomeExibicao: ehNomeInformado ? nomeLimpo : (municipios[poloKey]?.nome || 'Rio Verde')
+    };
+}
+
 /**
  * Normaliza o tipo de solo informado para as 4 classes do Cerrado.
  */
@@ -704,8 +768,8 @@ export async function avaliarRotacaoNasa({
     prioridade = 'agua'
 } = {}) {
     const baseline = carregarBaseline();
-    const municipioKey = normalizarMunicipioKey(cidade);
-    const nasa = baseline.municipios[municipioKey] || baseline.municipios.rio_verde;
+    const { poloKey, nomeExibicao } = resolverPoloGoias(cidade, baseline.municipios);
+    const nasa = baseline.municipios[poloKey] || baseline.municipios.rio_verde;
     const anteriorKey = normalizarCulturaKey(cultura_anterior);
     const anterior = CULTURAS_CERRADO[anteriorKey] || CULTURAS_CERRADO.soja;
     const soloKey = normalizarSoloKey(tipo_solo, nasa.solo_key_padrao);
@@ -736,7 +800,7 @@ export async function avaliarRotacaoNasa({
         ok: true,
         contexto: {
             municipio_key: nasa.municipio_key,
-            municipio: `${nasa.nome} - ${nasa.uf}`,
+            municipio: `${nomeExibicao} - ${nasa.uf}`,
             microrregiao: nasa.microrregiao,
             lat: nasa.lat,
             lon: nasa.lon,

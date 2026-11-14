@@ -86,6 +86,9 @@ export function provedoresDisponiveis() {
 // Classifica o erro: 'proximo' tenta outro provedor; esperaMs diz quanto punir este.
 export function classificarErro(status, message = '') {
     const m = String(message || '').toLowerCase();
+    if (/resposta sem conte[uú]do|tool_use_failed|failed to call a function/i.test(m)) {
+        return { acao: 'proximo', esperaMs: 0, motivo: 'resposta vazia/tool_use_failed (sem cooldown)' };
+    }
     if (status === 401 || status === 403 || /invalid api key|incorrect api key|unauthorized|authentication|permission_denied|account_deactivated|api key not valid/.test(m)) {
         return { acao: 'proximo', esperaMs: 24 * 60 * 60 * 1000, motivo: 'auth (confere a chave)' };
     }
@@ -96,9 +99,6 @@ export function classificarErro(status, message = '') {
         return { acao: 'proximo', esperaMs: 60 * 60 * 1000, motivo: 'cota/pagamento — ver aba billing do provedor' };
     }
     if (status === 400) {
-        if (/tool_use_failed|failed to call a function/i.test(m)) {
-            return { acao: 'proximo', esperaMs: 0, motivo: 'tool_use_failed (sem cooldown)' };
-        }
         return { acao: 'proximo', esperaMs: 5 * 60 * 1000, motivo: 'requisição rejeitada (formato?)' };
     }
     return { acao: 'proximo', esperaMs: 45 * 1000, motivo: status ? `HTTP ${status}` : 'rede/timeout' };
@@ -200,6 +200,11 @@ export async function chatCompletions({ purpose = 'main', messages, tools, tool_
             const msg = data.choices?.[0]?.message;
             if (!msg) throw new Error(`${p.id}: resposta sem message`);
             const finish = data.choices?.[0]?.finish_reason || '?';
+            const temTexto = typeof msg.content === 'string' && msg.content.trim().length > 0;
+            const temTools = Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0;
+            if (!temTexto && !temTools) {
+                throw new Error(`${p.id}: resposta sem conteúdo (out:${data.usage?.completion_tokens ?? 0}, fim:${finish})`);
+            }
             const uso = data.usage
                 ? { in: data.usage.prompt_tokens || 0, out: data.usage.completion_tokens || 0 }
                 : estimarUso(msgs, msg.content);

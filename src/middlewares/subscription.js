@@ -12,7 +12,7 @@ const quotaLocal = createJsonStore(path.resolve('./data/quota_fallback.json'));
 
 function isNetworkError(error) {
     const msg = String(error?.message || error || '').toLowerCase();
-    return /fetch failed|enotfound|eai_again|econnreset|etimedout|network|socket|timeout/.test(msg);
+    return /fetch failed|enotfound|eai_again|econnreset|etimedout|network|socket|timeout|521|502|503|504|cloudflare|web server is down|<!doctype html/.test(msg);
 }
 
 /**
@@ -115,7 +115,7 @@ export async function checkMessageLimit(whatsappNumber) {
 
       if (insertError) {
         console.error('Erro ao criar perfil:', insertError);
-        return { allowed: false, reply: "🌾 Opa! Tivemos um problema ao criar seu perfil. Tente novamente mais tarde." };
+        return checkLocalQuota(whatsappNumber, true);
       }
       profile = newProfile;
       // Lead novo: dispara a sequência de boas-vindas no whatsapp.js
