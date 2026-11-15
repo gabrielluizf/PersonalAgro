@@ -24,7 +24,7 @@
 ### `1:20 – 2:15` · O Clímax & Diferencial *("Bot de Lucro": Saúde do Solo + Escoamento + Prints Reais)*
 > *"E o Zé Agro não é um bot de clima — é um **bot de lucro**. **Enquanto as IAs genéricas dão palpites teóricos, o Zé Agro entrega a matemática da região e do solo dele:** um **motor matemático** cruza água na raiz da **NASA**, chuva de 14 dias, perfil da **Embrapa** e **escoamento regional**.*
 >
-> *(Passando os prints reais — `print-01` + áudio)*: *ele pergunta: 'Colhi soja em Rio Verde, compensa plantar de novo?'. O Zé Agro alerta pragas na mesma raiz, mostra **47%** de umidade com chuva boa chegando e **entrega a estratégia de rotação ideal para não esgotar o solo** — como **Braquiária, Soja e Milho**. Ele **não diz apenas o que plantar**: ele **planeja a saúde da terra**, estima o custo para a área dele e aponta **onde vender perto — cooperativa local, CEASA-GO ou compras públicas da merenda escolar, como PAA e PNAE**."*
+> *(Mostrando o print real da conversa no WhatsApp — texto + áudio)*: *ele pergunta: 'Colhi soja em Rio Verde, compensa plantar de novo?'. O Zé Agro alerta pragas na mesma raiz, mostra **47%** de umidade com chuva boa chegando, **entrega a estratégia de rotação ideal para não esgotar o solo** — como **Braquiária, Soja e Milho** — e aponta **onde vender perto — cooperativa local, CEASA-GO ou compras públicas da merenda escolar, como PAA e PNAE**. E se o produtor preferir nem digitar, basta mandar um áudio que o Zé Agro responde falado também."*
 
 ### `2:15 – 2:40` · A Prova *(`v1 → v2` em 6 Polos de Goiás)*
 > *"Isso já foi validado: cerca de **20 pessoas em Goiás** testaram a v1 e comprovaram o alívio de ter informação confiável e gratuita sem consultoria cara. Ouvindo o campo, evoluímos para a **v2** — com áudio natural, NASA, rotação, custo e escoamento rodando ao vivo para **6 polos de Goiás**."*
@@ -75,12 +75,12 @@ Slide 4: O Clímax — Um Bot de Lucro (Como Funciona)
   2. Estratégia de Rotação (Motor Determinístico): planeja a saúde da terra para não esgotar o solo e estima o custo na área do produtor (a IA traduz, nunca chuta número).
   3. Escoamento Inteligente: mostra onde vender perto para lucrar mais (Cooperativas, CEASA-GO e compras públicas da merenda escolar — PAA/PNAE).
 
-Slide 5: Demonstração Prática (Prints Reais no WhatsApp)
-- Título: De um Áudio a um Plano de Lucro em Segundos
-- Layout com 3 espaços limpos reservados (placeholders visuais) para colar prints reais de WhatsApp:
-  • Print 1 (Entrada sem barreira): "Colhi soja em Rio Verde, compensa plantar de novo?"
-  • Print 2 (Diagnóstico real): Umidade 47% + alerta de pragas na raiz + estratégia de rotação para não esgotar o solo (Braquiária → Soja → Milho) + compradores na BR-060 / COMIGO.
-  • Print 3 (Áudio + Gestão): Troca em áudio natural + cálculo de custo estimado para a área.
+Slide 5: Demonstração Prática (Print Real no WhatsApp)
+- Título: Da Pergunta à Decisão — por Texto ou Áudio
+- Layout limpo em 2 colunas (ESQUERDA: 1 grande área limpa reservada/placeholder para colar o print real da conversa no WhatsApp; DIREITA: 3 marcadores enxutos explicando o fluxo):
+  • 1. Entrada Natural: Produtor pergunta em linguagem simples sobre rotação + onde vender ("Colhi soja em Rio Verde...").
+  • 2. Resposta Direta: Zé Agro devolve umidade da raiz (47%), chuva (105 mm), rotação para proteger o solo e compradores da região (COMIGO / BR-060).
+  • 3. Conversa por Áudio: Troca visual áudio → áudio (▶) mostrando acessibilidade no campo sem precisar digitar.
 
 Slide 6: Diferencial Competitivo — "A Balança" (RESULTADOS, não apenas features)
 - Título: Por que PersonalAgro Vence na Roça?

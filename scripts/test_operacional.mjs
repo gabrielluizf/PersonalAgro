@@ -147,8 +147,8 @@ assert.equal(classificarErro(402, 'Payment required to access this resource').ac
 // provedores disponíveis respeitam chaves ausentes (sem vazar chave!)
 const disp = provedoresDisponiveis().map((p) => p.id);
 assert.ok(disp.includes('groq'), 'groq deveria estar disponível');
-assert.ok(disp.every((id) => ['groq', 'gemini', 'cerebras'].includes(id)), 'só ids conhecidos, sem vazar chave');
-console.log(`✅ Provedores ativos: ${disp.join(', ')} (cerebras entra com CEREBRAS_API_KEY).`);
+assert.ok(disp.every((id) => ['groq', 'gemini', 'github', 'mistral', 'sambanova', 'openrouter', 'nvidia', 'cerebras'].includes(id)), 'só ids conhecidos, sem vazar chave');
+console.log(`✅ Provedores ativos: ${disp.join(', ')} (extras entram com chaves no .env).`);
 
 // ledger de uso (isolado via AI_USO_PATH)
 process.env.AI_USO_PATH = path.join(tmpRoot, 'ai_uso.json');

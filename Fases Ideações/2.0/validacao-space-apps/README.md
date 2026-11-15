@@ -13,6 +13,7 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 7. [06 — Estrutura do Pitch, Storytelling ("Seu José") e Modelo de Negócio](06-ESTRUTURA-DO-PITCH-STORYTELLING-SEU-JOSE.md) — abertura com storytelling (*preço do tomate + Seu José no Cerrado goiano*), Canvas estruturado (dor, problema, solução democratizada, como funciona e receita B2B contextual) e falas de 3 minutos.
 8. [07 — Guia de Slides, Prints Passo a Passo e QR Code (Pitch Day)](07-GUIA-SLIDES-PRINTS-E-QRCODE-PITCH.md) — onde posicionar cada print e o QR Code do WhatsApp nos 6 slides, roteiro de 4 mensagens para prints perfeitos e rota ao vivo `/testar`.
 9. [08 — Roteiro Secundário (Estilo VC) & Prompt para o Gamma](08-ROTEIRO-SECUNDARIO-E-PROMPT-GAMMA.md) — versão alternativa do roteiro de fala + prompt de 8 slides salvo para o Gamma.app (com revisão de pontos de atenção, sem alterar os roteiros anteriores).
+10. [09 — Esquema de Funcionamento & Arquitetura Social/Técnica](esquema-funcionamento-personalagro.md) — fluxogramas Mermaid de ponta a ponta (WhatsApp, NASA, antiescassez, LGPD sem senha) e modelo de política pública/sustentabilidade separado do pitch de palco.
 
 ### Pasta Comparativa de Versões ([`versoes-pitch/`](versoes-pitch/))
 - [`versoes-pitch/ideia-1-pitch.md`](versoes-pitch/ideia-1-pitch.md) — **Ideia 1 de Pitch** (roteiro principal consolidado: Tomate + Seu José + motor matemático vs. ChatGPT + NASA/Embrapa/Mercado).
@@ -21,6 +22,8 @@ Esta pasta reúne toda a adaptação prática das duas palestras de mentoria (**
 - [`versoes-pitch/slide-1-gamma.md`](versoes-pitch/slide-1-gamma.md) — **Slide 1** (prompt Gamma #1 alinhado à Skynet 1).
 - [`versoes-pitch/slide-2-gamma.md`](versoes-pitch/slide-2-gamma.md) — **Slide 2** (prompt Gamma #2 alinhado à Skynet 2 + comparativo com Slide 1).
 - [`versoes-pitch/pitch-ideia-3.3.3.md`](versoes-pitch/pitch-ideia-3.3.3.md) — **Pitch Ideia 3.3.3** (versão definitiva no framework VC 5 atos + Bot de Lucro + Tabela "A Balança" por resultados + Prompt Gamma adaptado 100% ao código real).
+- [`versoes-pitch/pitch-ideia-4-social-nasa.md`](versoes-pitch/pitch-ideia-4-social-nasa.md) — **Pitch v4 — Foco Social & Política Pública (NASA Space Apps)** (roteiro 3 min sem "bot de lucro", Cumpadre Digital, combate à escassez/efeito manada, foto real do Seu José, conectivos de palco, política pública Goiás/Federal, expansão Nordeste e novo prompt do Gamma).
+- [`versoes-pitch/pitch-ideia-5-social-enxuto.md`](versoes-pitch/pitch-ideia-5-social-enxuto.md) — **Pitch v5 — Enxuto, Social & Antiescassez (3 Minutos Reais)** (versão final enxuta: já abre direto na história do Seu José, Slide 5 menos técnico focado em fome/abastecimento, política pública sem jargão e fechamento direto `"sem cobrar R$ 1 do Seu José"` + Prompt Gamma v5).
 
 ## Atalhos Relacionados no Repositório
 

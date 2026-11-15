@@ -208,6 +208,9 @@ async function runSimulacoes() {
     const l2 = await enviarMensagemSimulada(livre, 'quanto tá o óleo de neem?');
     assert.equal(l2.tipo, 'fluxo_geral', 'Preço normal de insumo nunca pode cair em detalhe de rotação');
 
+    const l2b = await enviarMensagemSimulada(livre, 'o, so o ouro, quero saber como que eu faço pra poder melhorae meus milho, eles tão crescendo meio ruim.');
+    assert.equal(l2b.tipo, 'fluxo_geral', 'Sintoma/melhoria em milho existente deve ir pro especialista, nunca cair em guia de rotação');
+
     const l3 = await enviarMensagemSimulada(livre, 'me ajuda como que funciona isso');
     assert.equal(l3.tipo, 'intencao');
     assert.equal(l3.intencao?.tipo, 'ajuda');
@@ -219,6 +222,9 @@ async function runSimulacoes() {
     assert.equal(l5.tipo, 'comando_rotacao');
     assert.equal(l5.intent?.modo, 'manejo');
     assert.equal(l5.intent?.culturaAlvo, 'braquiaria');
+
+    const l6 = await enviarMensagemSimulada(joao, 'o, so o ouro, quero saber como que eu faço pra poder melhorae meus milho, eles tão crescendo meio ruim.');
+    assert.equal(l6.tipo, 'fluxo_geral', 'Mesmo após fluxo de rotação, dúvida de sintoma no milho deve ir para a IA especialista');
 
     // 6. Produtor de Uruana: pergunta real sem dizer "rotação" + recuperação de nutrientes pra soja seguinte
     const uruana = criarEstadoUsuario('Produtor de Uruana');

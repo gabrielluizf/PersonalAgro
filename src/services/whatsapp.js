@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import makeWASocket, { useMultiFileAuthState, downloadMediaMessage } from '@whiskeysockets/baileys';
-import { parseBuffer } from 'music-metadata';
+import { parseBuffer, parseFile } from 'music-metadata';
 import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { checkMessageLimit } from '../middlewares/subscription.js';
@@ -12,7 +14,7 @@ import { verificarAbuso } from './abuso.js';
 import { registrarUsoRecurso } from './persuasao.js';
 import { handleAdminCommand } from './admin.js';
 import { generateAgroResponse, transcribeAudio, generateAudioResponse, analyzeCropImage, interpretarMensagemRotacao, detectarIntencaoNatural } from './ai.js';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarDetalheRotacaoWhatsApp, SEPARADOR_MENSAGEM_AGREGADA } from './rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarDetalheRotacaoWhatsApp, montarContextoDetalheRotacao, SEPARADOR_MENSAGEM_AGREGADA } from './rotation.js';
 import { criarLembrete } from './reminders.js';
 import { addDaysStr, hojeStr } from './datas.js';
 import { registrarSinalAnonimo } from './communitySignals.js';
@@ -121,9 +123,12 @@ async function sendHumanLike(sock, sender, text, quotedMsg) {
             try {
                 await sock.sendPresenceUpdate('composing', sender);
             } catch {}
-            await sleep(Math.min(3000, 700 + parts[i].length * 10));
+            await sleep(Math.min(3500, 900 + parts[i].length * 10));
             await sock.sendMessage(sender, { text: parts[i] }, (i === 0 && quotedMsg) ? { quoted: quotedMsg } : undefined);
-            if (i < parts.length - 1) await sleep(600);
+            try {
+                await sock.sendPresenceUpdate('paused', sender);
+            } catch {}
+            if (i < parts.length - 1) await sleep(1600);
         }
     } catch (e) {
         console.error('Erro no envio humanizado, fallback direto:', e.message);
@@ -155,6 +160,44 @@ function gerarWaveformVoz(buffer, samples = 64) {
     return wave;
 }
 
+const execFileAsync = promisify(execFile);
+
+async function obterDuracaoAudioSegundos(audioFilePath, audioBuffer, isOgg) {
+    try {
+        if (audioFilePath && fs.existsSync(audioFilePath)) {
+            const meta = await parseFile(audioFilePath, { duration: true });
+            if (Number.isFinite(meta?.format?.duration) && meta.format.duration > 0) {
+                return Math.max(1, Math.round(meta.format.duration));
+            }
+        }
+    } catch {}
+
+    try {
+        const mimeType = isOgg ? 'audio/ogg' : 'audio/mpeg';
+        const meta = await parseBuffer(audioBuffer, { mimeType }, { duration: true });
+        if (Number.isFinite(meta?.format?.duration) && meta.format.duration > 0) {
+            return Math.max(1, Math.round(meta.format.duration));
+        }
+    } catch {}
+
+    try {
+        if (audioFilePath && fs.existsSync(audioFilePath)) {
+            const { stdout } = await execFileAsync('ffprobe', [
+                '-v', 'error',
+                '-show_entries', 'format=duration',
+                '-of', 'default=noprint_wrappers=1:nokey=1',
+                audioFilePath
+            ], { timeout: 10000 });
+            const parsed = Number.parseFloat(String(stdout || '').trim());
+            if (Number.isFinite(parsed) && parsed > 0) {
+                return Math.max(1, Math.round(parsed));
+            }
+        }
+    } catch {}
+
+    return undefined;
+}
+
 async function sendAudioWithFollowup(sock, sender, fullText, quotedMsg) {
     const textoBruto = String(fullText || '');
     const partes = textoBruto
@@ -162,51 +205,90 @@ async function sendAudioWithFollowup(sock, sender, fullText, quotedMsg) {
         .map((p) => p.trim())
         .filter(Boolean);
 
-    const audioFilePath = await generateAudioResponse(partes[0] || textoBruto);
-    if (!audioFilePath || !fs.existsSync(audioFilePath)) return false;
+    try {
+        await sock.sendPresenceUpdate('recording', sender);
+    } catch {}
 
+    const audioFilePath = await generateAudioResponse(partes[0] || textoBruto);
+    if (!audioFilePath || !fs.existsSync(audioFilePath)) {
+        try { await sock.sendPresenceUpdate('paused', sender); } catch {}
+        return false;
+    }
+
+    const isOgg = audioFilePath.toLowerCase().endsWith('.ogg');
     let audioBuffer;
+    let seconds;
     try {
         audioBuffer = fs.readFileSync(audioFilePath);
+        if (audioBuffer && audioBuffer.length > 0) {
+            seconds = await obterDuracaoAudioSegundos(audioFilePath, audioBuffer, isOgg);
+        }
     } finally {
         safeUnlink(audioFilePath);
     }
-    if (!audioBuffer || audioBuffer.length === 0) return false;
+    if (!audioBuffer || audioBuffer.length === 0) {
+        try { await sock.sendPresenceUpdate('paused', sender); } catch {}
+        return false;
+    }
 
-    let seconds = 10;
-    try {
-        const meta = await parseBuffer(audioBuffer);
-        if (meta?.format?.duration) {
-            seconds = Math.max(1, Math.round(meta.format.duration));
-        }
-    } catch {}
-
-    const isOgg = audioFilePath.toLowerCase().endsWith('.ogg');
     const payload = isOgg
         ? {
             audio: audioBuffer,
             mimetype: 'audio/ogg; codecs=opus',
             ptt: true,
-            seconds,
+            ...(seconds ? { seconds } : {}),
             waveform: gerarWaveformVoz(audioBuffer)
         }
         : {
             audio: audioBuffer,
             mimetype: 'audio/mpeg',
-            ptt: false
+            ptt: false,
+            ...(seconds ? { seconds } : {})
         };
 
     try {
+        // Quando o produtor envia áudio, responde exclusivamente em áudio (sem texto acoplado).
         await sock.sendMessage(sender, payload, quotedMsg ? { quoted: quotedMsg } : undefined);
-        if (partes.length > 1) {
-            await sleep(600);
-            await sendHumanLike(sock, sender, partes.slice(1).join('\n\n'), null);
-        }
+        try { await sock.sendPresenceUpdate('paused', sender); } catch {}
         return true;
     } catch (err) {
+        try { await sock.sendPresenceUpdate('paused', sender); } catch {}
         console.error('⚠️ Falha ao enviar áudio no WhatsApp, usando fallback em texto:', err?.message || err);
         return false;
     }
+}
+
+function extrairConteudoMensagem(rawMessage) {
+    let messageContent = rawMessage;
+    if (messageContent?.ephemeralMessage) {
+        messageContent = messageContent.ephemeralMessage.message;
+    }
+    if (messageContent?.viewOnceMessage) {
+        messageContent = messageContent.viewOnceMessage.message;
+    }
+    if (messageContent?.viewOnceMessageV2) {
+        messageContent = messageContent.viewOnceMessageV2.message;
+    }
+    if (messageContent?.documentWithCaptionMessage) {
+        messageContent = messageContent.documentWithCaptionMessage.message;
+    }
+    return messageContent;
+}
+
+async function responderTextoOuAudio(sock, sender, texto, msg, preferirAudio = false, { bloquearFallbackTexto = preferirAudio } = {}) {
+    if (preferirAudio) {
+        for (let tentativa = 0; tentativa < 2; tentativa++) {
+            const enviouAudio = await sendAudioWithFollowup(sock, sender, texto, msg);
+            if (enviouAudio) return true;
+            if (tentativa === 0) await sleep(400);
+        }
+        if (bloquearFallbackTexto) {
+            console.error('⚠️ Falha no TTS/envio de áudio — fallback em texto bloqueado porque o usuário enviou áudio.');
+            return false;
+        }
+    }
+    await sendHumanLike(sock, sender, texto, msg);
+    return true;
 }
 
 // Resumo técnico curto para levar ao agrônomo/veterinário/Emater
@@ -228,13 +310,15 @@ function caminhoCsvCaderno(numero) {
     return path.join(tmpDir, `caderno_${seguro}.csv`);
 }
 
-async function atenderIntencaoNatural(intencao, { sock, sender, msg, whatsappNumber }) {
+async function atenderIntencaoNatural(intencao, { sock, sender, msg, whatsappNumber, preferirAudio = false }) {
     if (!intencao || !intencao.tipo) return false;
     const { tipo } = intencao;
 
     if (tipo === 'ajuda') {
         console.log(`Ajuda natural solicitada por ${whatsappNumber}`);
-        const menu = `🌾 *Opa! Eu sou o Zé Agro, teu parceiro de lavoura aqui no zap.*
+        const menu = preferirAudio
+            ? `Opa, eu sou o Zé Agro, teu parceiro de lavoura aqui no zap. Pode me mandar áudio ou foto da planta pra saber o que plantar depois da colheita, quanto custa por hectare, como cuidar do plantio, a melhor janela de chuva ou onde vender perto de você. Me conta: o que tá pegando aí na tua terra hoje?`
+            : `🌾 *Opa! Eu sou o Zé Agro, teu parceiro de lavoura aqui no zap.*
 
 Pode conversar comigo normal por *texto*, *áudio* 🎙️ ou mandar *foto* 📸 da planta:
 
@@ -243,7 +327,7 @@ Pode conversar comigo normal por *texto*, *áudio* 🎙️ ou mandar *foto* 📸
 • *Clima, chuva e janela de plantio:* _"Qual a melhor janela? Vai me avisando aí"_
 
 Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
-        await sendHumanLike(sock, sender, menu, msg);
+        await responderTextoOuAudio(sock, sender, menu, msg, preferirAudio);
         return true;
     }
 
@@ -261,7 +345,7 @@ Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
         }
         userSessions.delete(whatsappNumber);
         chatHistoryStore.removeByUser(whatsappNumber);
-        await sendHumanLike(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg);
+        await responderTextoOuAudio(sock, sender, 'Pronto, apaguei teu perfil, caderno, lembretes e contas por aqui. 🤝 Se mandar mensagem de novo, a gente começa do zero.', msg, preferirAudio);
         return true;
     }
 
@@ -271,15 +355,15 @@ Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
             await salvarNota(whatsappNumber, 'Pediu resumo técnico para levar a agrônomo/veterinário/Emater.');
         } catch {}
         if (!resumo) {
-            await sendHumanLike(sock, sender, 'Fechado. Me conta rapidinho o que tá acontecendo (cultura ou criação, sintoma e quando começou) que eu monto um resumo certinho pra você levar ao agrônomo, veterinário ou Emater.', msg);
+            await responderTextoOuAudio(sock, sender, 'Fechado. Me conta rapidinho o que tá acontecendo (cultura ou criação, sintoma e quando começou) que eu monto um resumo certinho pra você levar ao agrônomo, veterinário ou Emater.', msg, preferirAudio);
             return true;
         }
-        await sendHumanLike(sock, sender, resumo, msg);
+        await responderTextoOuAudio(sock, sender, resumo, msg, preferirAudio);
         return true;
     }
 
     if (tipo === 'quero_vip') {
-        await sendHumanLike(sock, sender, 'Fica tranquilo, sô! O Zé Agro tá 100% liberado e gratuito por aqui — não precisa pagar nada nem assinar VIP. Pode mandar tua dúvida de lavoura, áudio ou foto à vontade! 🤝', msg);
+        await responderTextoOuAudio(sock, sender, 'Fica tranquilo, sô! O Zé Agro tá 100% liberado e gratuito por aqui — não precisa pagar nada nem assinar VIP. Pode mandar tua dúvida de lavoura, áudio ou foto à vontade! 🤝', msg, preferirAudio);
         return true;
     }
 
@@ -290,7 +374,7 @@ Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
         const resposta = ativando
             ? "Fechou! 🌅 Vou te mandar o resumo do tempo toda manhã às 6h, com dica pra tua lavoura. Se eu ainda não souber tua cidade, me fala de onde você tá que eu guardo! (Se um dia quiser parar, é só falar 'para de mandar o aviso de manhã'.)"
             : "Tranquilo, parei os avisos! 👍 Se mudar de ideia é só me pedir 'me manda o tempo todo dia de manhã' que eu volto a enviar.";
-        await sendHumanLike(sock, sender, resposta, msg);
+        await responderTextoOuAudio(sock, sender, resposta, msg, preferirAudio);
         return true;
     }
 
@@ -298,7 +382,7 @@ Me conta: *o que tá pegando aí na tua terra hoje?* 🤝`;
         const dias = Math.max(1, Math.min(90, Number(intencao.dias) || 30));
         const registros = listarRegistros(undefined, whatsappNumber, dias);
         if (registros.length === 0) {
-            await sendHumanLike(sock, sender, '📓 Teu caderno tá vazio nesse período. Pode mandar um áudio ou texto falando _"anota aí que abasteci 40 litros de diesel no trator"_ que eu já guardo pra você.', msg);
+            await responderTextoOuAudio(sock, sender, '📓 Teu caderno tá vazio nesse período. Pode mandar um áudio ou texto falando _"anota aí que abasteci 40 litros de diesel no trator"_ que eu já guardo pra você.', msg, preferirAudio);
             return true;
         }
         const csvPath = caminhoCsvCaderno(whatsappNumber);
@@ -409,34 +493,28 @@ export async function connectToWhatsApp() {
             return;
         }
 
+        const messageContent = extrairConteudoMensagem(msg.message);
+        let msgType = Object.keys(messageContent || {})[0];
+        if (msgType === 'senderKeyDistributionMessage' || msgType === 'messageContextInfo') {
+            msgType = Object.keys(messageContent || {})[1] || msgType;
+        }
+        const ehAudioEntrada = msgType === 'audioMessage';
+
         // Anti-spam: ignora se já estiver processando
         if (processingUsers.has(whatsappNumber)) {
-            await sock.sendMessage(sender, { text: "Guenta a mão sô, tô processando sua última mensagem!" }, { quoted: msg });
+            await responderTextoOuAudio(
+                sock,
+                sender,
+                "Calma aí, parceiro, tô terminando de responder sua mensagem anterior.",
+                msg,
+                ehAudioEntrada,
+                { bloquearFallbackTexto: ehAudioEntrada }
+            );
             return;
         }
         processingUsers.add(whatsappNumber);
 
         try {
-            // Extrai a mensagem real (lidando com ephemeral, viewOnce e contextInfo)
-            let messageContent = msg.message;
-            if (messageContent?.ephemeralMessage) {
-                messageContent = messageContent.ephemeralMessage.message;
-            }
-            if (messageContent?.viewOnceMessage) {
-                messageContent = messageContent.viewOnceMessage.message;
-            }
-            if (messageContent?.viewOnceMessageV2) {
-                messageContent = messageContent.viewOnceMessageV2.message;
-            }
-            if (messageContent?.documentWithCaptionMessage) {
-                messageContent = messageContent.documentWithCaptionMessage.message;
-            }
-
-            let msgType = Object.keys(messageContent)[0];
-            if (msgType === 'senderKeyDistributionMessage' || msgType === 'messageContextInfo') {
-                msgType = Object.keys(messageContent)[1] || msgType;
-            }
-
             // Comandos administrativos: sempre funcionam, fora da cota mensal
             const rawText = (messageContent.conversation || messageContent.extendedTextMessage?.text || '').trim();
 
@@ -454,17 +532,17 @@ export async function connectToWhatsApp() {
 
             // Blindagem anti-abuso (pré-cota: flood não queima cota nem IA)
             if (!ehDono) {
-                const audioSeconds = msgType === 'audioMessage' ? (messageContent.audioMessage?.seconds || 0) : 0;
+                const audioSeconds = ehAudioEntrada ? (messageContent.audioMessage?.seconds || 0) : 0;
                 const checagem = verificarAbuso(undefined, { numero: whatsappNumber, texto: rawText, msgType, audioSeconds });
                 if (checagem.bloqueado) {
-                    await sock.sendMessage(sender, { text: checagem.resposta }, { quoted: msg });
+                    await responderTextoOuAudio(sock, sender, checagem.resposta, msg, ehAudioEntrada, { bloquearFallbackTexto: ehAudioEntrada });
                     return;
                 }
             }
 
             const intencaoTexto = detectarIntencaoNatural(rawText);
             if (intencaoTexto && intencaoTexto.tipo !== 'exportar_csv') {
-                await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber });
+                await atenderIntencaoNatural(intencaoTexto, { sock, sender, msg, whatsappNumber, preferirAudio: ehAudioEntrada });
                 return;
             }
 
@@ -472,7 +550,7 @@ export async function connectToWhatsApp() {
             const check = await checkMessageLimit(whatsappNumber);
 
         if (!check.allowed) {
-            await sock.sendMessage(sender, { text: check.reply }, { quoted: msg });
+            await responderTextoOuAudio(sock, sender, check.reply, msg, ehAudioEntrada, { bloquearFallbackTexto: ehAudioEntrada });
         } else {
             // Exportação do caderno em CSV
             if (intencaoTexto?.tipo === 'exportar_csv') {
@@ -551,14 +629,21 @@ export async function connectToWhatsApp() {
                 }
                 
                 if (!textContext) {
-                    await sock.sendMessage(sender, { text: "🌾 Desculpe, não consegui entender o áudio. Pode mandar por escrito?" }, { quoted: msg });
+                    await responderTextoOuAudio(
+                        sock,
+                        sender,
+                        "Opa, parceiro! Deu um chiado no áudio aqui na minha ponta e cortou o que você falou. Consegue me mandar outro áudio bem pertinho do microfone, ou uma foto do que tá acontecendo aí?",
+                        msg,
+                        true,
+                        { bloquearFallbackTexto: true }
+                    );
                     return;
                 }
                 console.log(`Áudio transcrito: "${textContext}"`);
                 try { registrarUsoRecurso(undefined, whatsappNumber, 'audio'); } catch {}
                 const intencaoAudio = detectarIntencaoNatural(textContext);
                 if (intencaoAudio) {
-                    await atenderIntencaoNatural(intencaoAudio, { sock, sender, msg, whatsappNumber });
+                    await atenderIntencaoNatural(intencaoAudio, { sock, sender, msg, whatsappNumber, preferirAudio: true });
                     return;
                 }
             } else {
@@ -574,6 +659,7 @@ export async function connectToWhatsApp() {
             history.push({ role: 'user', content: textContext });
             salvarHistoricoUsuario(whatsappNumber, history);
 
+            const ehAudio = msgType === 'audioMessage';
             const rotacaoIntent = interpretarMensagemRotacao(textContext, check.city, check.selectedCrop, history);
             if (rotacaoIntent) {
                 let respostaRotacao = '';
@@ -591,7 +677,8 @@ export async function connectToWhatsApp() {
                         cultura_anterior: rotacaoIntent.culturaAnterior,
                         prioridade: rotacaoIntent.prioridade
                     });
-                    try { await salvarCidade(whatsappNumber, r.contexto?.municipio?.split(' - ')[0] || rotacaoIntent.cidade); } catch {}
+                    const cidadeAtualizada = r.contexto?.municipio?.split(' - ')[0] || rotacaoIntent.cidade;
+                    try { await salvarCidade(whatsappNumber, cidadeAtualizada); } catch {}
                     try {
                         registrarSinalAnonimo({
                             municipioKey: r.contexto?.municipio_key,
@@ -600,14 +687,8 @@ export async function connectToWhatsApp() {
                             planoEscolhido: r.ranking?.[0]?.titulo
                         });
                     } catch {}
-                    if (
-                        rotacaoIntent.modo === 'custo'
-                        || rotacaoIntent.modo === 'manejo'
-                        || rotacaoIntent.modo === 'calculo_area'
-                        || rotacaoIntent.modo === 'escoamento'
-                    ) {
-                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo, rotacaoIntent.opcoes);
-                    } else if (rotacaoIntent.modo === 'janela_contato') {
+
+                    if (rotacaoIntent.modo === 'janela_contato') {
                         try { await setProactiveOptin(whatsappNumber, true); } catch {}
                         try {
                             const primeiraCultura = r.ranking?.[0]?.etapas_detalhadas?.[0]?.cultura
@@ -621,7 +702,56 @@ export async function connectToWhatsApp() {
                                 quando: addDaysStr(hojeStr(), 5)
                             });
                         } catch {}
-                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, 'janela_contato', rotacaoIntent.culturaAlvo);
+                    }
+
+                    if (rotacaoIntent.modo === 'calculo_area') {
+                        respostaRotacao = formatarDetalheRotacaoWhatsApp(r, 'calculo_area', rotacaoIntent.culturaAlvo, { ...rotacaoIntent.opcoes, paraFala: ehAudio });
+                    } else if (
+                        rotacaoIntent.modo === 'custo'
+                        || rotacaoIntent.modo === 'manejo'
+                        || rotacaoIntent.modo === 'escoamento'
+                        || rotacaoIntent.modo === 'janela_contato'
+                    ) {
+                        const fallbackDetalhe = formatarDetalheRotacaoWhatsApp(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo, { ...rotacaoIntent.opcoes, paraFala: ehAudio });
+                        const contextoDetalhe = !check.degraded
+                            ? montarContextoDetalheRotacao(r, rotacaoIntent.modo, rotacaoIntent.culturaAlvo)
+                            : '';
+                        if (contextoDetalhe) {
+                            respostaRotacao = await generateAgroResponse(
+                                history,
+                                check.planType || 'low_ticket',
+                                rotacaoIntent.culturaAlvo || check.selectedCrop || 'indefinido',
+                                check.userVariety || 'indefinido',
+                                whatsappNumber,
+                                false,
+                                false,
+                                {
+                                    city: cidadeAtualizada,
+                                    notes: check.notes,
+                                    isAudio: msgType === 'audioMessage',
+                                    rotacaoDetalheTexto: contextoDetalhe,
+                                    rotacaoDetalheModo: rotacaoIntent.modo,
+                                    rotacaoDetalheFallback: fallbackDetalhe
+                                }
+                            );
+                        } else {
+                            respostaRotacao = fallbackDetalhe;
+                        }
+                    } else if (ehAudio) {
+                        const top1 = r.ranking?.[0];
+                        const n = r.leitura_nasa;
+                        const c = r.contexto;
+                        const cidadeNome = String(c?.municipio || '').split(' - ')[0].trim() || c?.municipio;
+                        const sinalN = Number(top1?.balanco_nitrogenio_kg_ha || 0) >= 0
+                            ? `mais ${top1?.balanco_nitrogenio_kg_ha}`
+                            : `${top1?.balanco_nitrogenio_kg_ha}`;
+                        respostaRotacao = [
+                            `Na ficha técnica de ${cidadeNome} pela base da NASA, a raiz está com ${n?.caixa_agua_raiz_pct} por cento de umidade e previsão de ${Math.round(Number(n?.chuva_prevista_14d_mm || 0))} milímetros nos próximos 14 dias.`,
+                            `A opção número 1 marcou ${top1?.score_resiliencia} de 100, com ${top1?.titulo}, trazendo economia estimada de água de ${top1?.economia_agua_pct} por cento, ${top1?.palhada_t_ha} toneladas por hectare de palhada e balanço de nitrogênio de ${sinalN} quilos por hectare.`,
+                            top1?.escoamento?.canal_recomendado
+                                ? `Para escoar perto de ${top1.escoamento.distancia_media_km} quilômetros, o canal indicado é ${top1.escoamento.canal_recomendado}.`
+                                : ''
+                        ].filter(Boolean).join(' ');
                     } else {
                         respostaRotacao = `📋 *Aqui tá no modo profissional (ficha técnica completa):*\n\n${formatarRotacaoWhatsApp(r)}\n\nSe quiser olhar pra outra cidade ou outra lavoura, é só me falar normal: _"colhi milho em Jataí, o que eu planto agora?"_ ou _"pra quem eu vendo?"_`;
                     }
@@ -632,16 +762,16 @@ export async function connectToWhatsApp() {
                 history.push({ role: 'assistant', content: resumoRespostaRotacao });
                 salvarHistoricoUsuario(whatsappNumber, history);
 
-                if (msgType === 'audioMessage' && !check.degraded) {
+                if (ehAudio) {
                     console.log('Gerando áudio de resposta...');
-                    const enviouAudio = await sendAudioWithFollowup(sock, sender, respostaRotacao, msg);
-                    if (enviouAudio) return;
+                    await responderTextoOuAudio(sock, sender, respostaRotacao, msg, true, { bloquearFallbackTexto: true });
+                    return;
                 }
                 await sendHumanLike(sock, sender, respostaRotacao, msg);
                 return;
             }
 
-            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes, isAudio: msgType === 'audioMessage' });
+            const aiResponse = await generateAgroResponse(history, check.planType || 'low_ticket', check.selectedCrop || 'indefinido', check.userVariety || 'indefinido', whatsappNumber, false, check.degraded === true, { city: check.city, notes: check.notes, isAudio: ehAudioEntrada });
             
             // Extrai imagem de produto (marcador [PRODUCT_IMAGE:url])
             let productImage = null;
@@ -652,8 +782,8 @@ export async function connectToWhatsApp() {
                 cleanResponse = aiResponse.replace(/\[PRODUCT_IMAGE:[^\]]+\]\n?/g, '').trim();
             }
 
-            // Envia imagem do produto PRIMEIRO (se disponível)
-            if (productImage) {
+            // Envia imagem do produto PRIMEIRO (se disponível), sem texto quando a entrada foi áudio
+            if (productImage && !ehAudioEntrada) {
                 try {
                     await sock.sendMessage(sender, {
                         image: { url: productImage },
@@ -673,21 +803,24 @@ export async function connectToWhatsApp() {
             history.push({ role: 'assistant', content: resumoRespostaIA });
             salvarHistoricoUsuario(whatsappNumber, history);
             
-            if (msgType === 'audioMessage' && !check.degraded) {
+            if (ehAudioEntrada) {
                 console.log('Gerando áudio de resposta...');
-                const enviouAudio = await sendAudioWithFollowup(sock, sender, cleanResponse, msg);
-                if (!enviouAudio) {
-                    // Fallback para texto se falhar a geração ou envio de áudio
-                    await sendHumanLike(sock, sender, cleanResponse + extras, msg);
-                }
+                await responderTextoOuAudio(sock, sender, cleanResponse, msg, true, { bloquearFallbackTexto: true });
             } else {
-                // Modo econômico ou mensagem de texto: resposta em texto humanizada
+                // Mensagem de texto: resposta em texto humanizada
                 await sendHumanLike(sock, sender, cleanResponse + extras, msg);
             }
         }
         } catch (globalError) {
             console.error('Erro global ao processar mensagem:', globalError);
-            await sock.sendMessage(sender, { text: "Eita, minha cabeça deu um nó aqui agora com a internet! Pode repetir, por favor?" }, { quoted: msg });
+            await responderTextoOuAudio(
+                sock,
+                sender,
+                "Eita, deu uma oscilada na conexão aqui agora. Pode me mandar de novo, por favor?",
+                msg,
+                ehAudioEntrada,
+                { bloquearFallbackTexto: ehAudioEntrada }
+            );
         } finally {
             processingUsers.delete(whatsappNumber);
         }

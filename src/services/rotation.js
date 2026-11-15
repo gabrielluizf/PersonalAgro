@@ -836,7 +836,7 @@ export async function avaliarRotacaoNasa({
 
 export const SEPARADOR_MENSAGEM_AGREGADA = '\n[[FOLLOWUP]]\n';
 
-export const CONVITE_FORMA_PROFISSIONAL = 'Ah, e como é um plantio diferente, *quer saber o custo ou algo do tipo?* Posso te passar quanto gasta por hectare, *como tratar desse plantio* passo a passo, a *melhor janela* pra eu ir ficando em contato contigo aqui no zap, ou te mostrar na *forma profissional* (opcional)!';
+export const CONVITE_FORMA_PROFISSIONAL = '*Quer saber o custo ou algo do tipo?* Posso te passar por área, como tratar, a melhor janela no zap ou a *forma profissional* (opcional).';
 
 const GUIA_PRATICO_CULTURAS = {
     braquiaria: {
@@ -951,51 +951,148 @@ const GUIA_PRATICO_CULTURAS = {
     }
 };
 
-/**
- * Formata a recomendação de plantio e venda em linguagem simples e natural do campo,
- * deixando o acompanhamento de custos, manejo, janela e forma profissional como continuação agregada.
- */
-export function formatarRotacaoNaturalWhatsApp(r) {
-    if (!r?.ok || !r.ranking?.length) {
-        return 'Não consegui puxar os dados daqui agora. Me fala de qual cidade você tá falando e o que colheu por último!';
+function limparNomeCulturaFala(nome = '') {
+    return String(nome || '')
+        .replace(/\((?:palhada|cobertura|adubo verde|grão|grao)\)/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+}
+
+function formatarSequenciaFala(top1, primeiraPlanta) {
+    const etapasBrutas = Array.isArray(top1?.etapas) && top1.etapas.length
+        ? top1.etapas.map((e) => limparNomeCulturaFala(e.nome))
+        : String(top1?.titulo || '').split('→').map((s) => limparNomeCulturaFala(s)).filter(Boolean);
+    const primeiraLimpa = limparNomeCulturaFala(primeiraPlanta) || etapasBrutas[0] || 'braquiária';
+    const restantes = etapasBrutas.slice(1).filter(Boolean);
+    if (restantes.length >= 2) {
+        return `plantar ${primeiraLimpa} primeiro, depois seguir com ${restantes.slice(0, -1).join(', ')} e ${restantes[restantes.length - 1]}`;
     }
+    if (restantes.length === 1) {
+        return `plantar ${primeiraLimpa} primeiro e depois seguir com ${restantes[0]}`;
+    }
+    return `entrar com ${primeiraLimpa} primeiro`;
+}
+
+function limparTrechoNatural(txt = '', { removerParenteses = false } = {}) {
+    let out = String(txt || '').trim();
+    if (removerParenteses) {
+        out = out.replace(/\s*\([^)]*\)/g, '');
+    } else {
+        out = out.replace(/\s*\([^)]*\b(?:kg|t)\/ha\b[^)]*\)/gi, '');
+    }
+    return out
+        .replace(/\b(\d+)\s*d\b/gi, '$1 dias')
+        .replace(/\bmm\b/gi, (m) => (removerParenteses ? 'milímetros' : m))
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+}
+
+function resumirPorQueNatural(r, top1, etapa1Key) {
+    const anteriorNome = r?.contexto?.cultura_anterior || 'safra anterior';
+    const guia1 = GUIA_PRATICO_CULTURAS[etapa1Key];
+    const partes = [];
+    if (top1?.quebra_ciclo_imediata) {
+        partes.push(`quebra o ciclo de pragas e doenças de ${anteriorNome}`);
+    }
+    if (top1?.economia_agua_pct) {
+        partes.push(`cobre a terra segurando cerca de +${top1.economia_agua_pct}% mais umidade`);
+    }
+    if (guia1?.retorno_bolso) {
+        const desc = limparTrechoNatural(guia1.retorno_bolso);
+        partes.push(desc.charAt(0).toLowerCase() + desc.slice(1));
+    }
+    return partes.join(', ').replace(/\.+$/, '') + '.';
+}
+
+/**
+ * Monta um dossiê completo em fatos reais (sem jargão proibido) para a IA gerar uma resposta
+ * natural, única e detalhada sobre rotação, riscos, porquê, guia de início e escoamento.
+ */
+export function montarContextoRotacaoParaIA(r) {
+    if (!r?.ok || !r.ranking?.length) return '';
     const top1 = r.ranking[0];
     const top2 = r.ranking[1];
     const n = r.leitura_nasa;
     const c = r.contexto;
-    const cidadeNome = String(c.municipio || '').split(' - ')[0].trim() || c.municipio;
-    const primeiraPlanta = top1.etapas?.[0]?.nome || top1.titulo.split('→')[0]?.trim() || top1.titulo;
-
+    const etapa1 = resolverEtapaInicialPlano(top1);
+    const guia1 = GUIA_PRATICO_CULTURAS[etapa1.key];
+    const primeiraPlanta = top1.etapas?.[0]?.nome || top1.titulo.split('→')[0]?.trim() || etapa1.nome;
     const chuvaMm = Math.round(Number(n.chuva_prevista_14d_mm || 0));
-    const resumoChuva = chuvaMm >= 60
-        ? `vem chuva boa nos próximos 14 dias (cerca de ${chuvaMm} mm)`
-        : chuvaMm >= 25
-            ? `tem uma chuva razoável prevista pros próximos 14 dias (uns ${chuvaMm} mm)`
-            : `a chuva vai ser bem curta nos próximos 14 dias (só uns ${chuvaMm} mm)`;
+    const motivosRisco = (r.risco_monocultura?.motivos || []).map((m) => limparTrechoNatural(m)).filter(Boolean);
+    const passoInicial = guia1?.como_tratar?.[0] ? limparTrechoNatural(guia1.como_tratar[0]) : '';
+
+    return [
+        `Cidade: ${c.municipio} (solo predominante: ${c.solo})`,
+        `Cultura anterior: ${c.cultura_anterior}`,
+        `Clima/Solo NASA agora: umidade na raiz em ${n.caixa_agua_raiz_pct}% (${n.status_umidade}), previsão de ${chuvaMm} mm nos próximos 14 dias (${n.status_calor}).`,
+        `Avaliação de repetir ${c.cultura_anterior}: ${r.risco_monocultura?.nivel_risco || 'Risco Moderado-Alto'}. Riscos principais: ${motivosRisco.join(' ')}`,
+        `Melhor rotação recomendada: entrar com ${primeiraPlanta} primeiro (sequência ${top1.titulo}).`,
+        `Por que essa rotação funciona: ${resumirPorQueNatural(r, top1, etapa1.key)}`,
+        `Quando começar (janela): ${top1.janela_plantio}`,
+        passoInicial ? `Como dar a largada (guia básico): ${passoInicial}` : '',
+        top1.escoamento?.canal_recomendado ? `Onde escoar/vender perto (~${top1.escoamento.distancia_media_km} km): ${top1.escoamento.canal_recomendado}` : '',
+        top2 ? `Alternativa comercial viável (#2): ${top2.titulo} (${top2.escoamento?.canal_recomendado || ''})` : ''
+    ].filter(Boolean).join('\n');
+}
+
+/**
+ * Formata a recomendação completa de plantio, riscos, porquê, guia de início e venda em linguagem natural,
+ * deixando o acompanhamento de custos, manejo detalhado, janela e forma profissional como continuação agregada.
+ */
+export function formatarRotacaoNaturalWhatsApp(r, { paraFala = false } = {}) {
+    if (!r?.ok || !r.ranking?.length) {
+        return 'Não consegui puxar os dados daqui agora. Me fala de qual cidade você tá falando e o que colheu por último!';
+    }
+    const top1 = r.ranking[0];
+    const n = r.leitura_nasa;
+    const c = r.contexto;
+    const cidadeNome = String(c.municipio || '').split(' - ')[0].trim() || c.municipio;
+    const etapa1 = resolverEtapaInicialPlano(top1);
+    const guia1 = GUIA_PRATICO_CULTURAS[etapa1.key];
+    const primeiraPlanta = top1.etapas?.[0]?.nome || top1.titulo.split('→')[0]?.trim() || etapa1.nome;
+    const chuvaMm = Math.round(Number(n.chuva_prevista_14d_mm || 0));
 
     const riscoBaixo = /baixo/i.test(r.risco_monocultura?.nivel_risco || '');
-    const motivoBruto = String(r.risco_monocultura?.motivos?.[0] || 'puxa praga e doença da safra anterior').replace(/\.$/, '');
-    const motivoFalado = motivoBruto.charAt(0).toLowerCase() + motivoBruto.slice(1);
-    const abertura = riscoBaixo
-        ? `Aqui em *${cidadeNome}*, a terra tá com uns *${n.caixa_agua_raiz_pct}%* de umidade na raiz e ${resumoChuva}. Até dá pra segurar, mas alternar ainda protege mais o chão.`
-        : `Em *${cidadeNome}*, repetir *${c.cultura_anterior}* direto agora não compensa muito: ${motivoFalado}. A umidade na raiz tá em *${n.caixa_agua_raiz_pct}%* e ${resumoChuva}.`;
-
-    const focoLimpo = top1.foco ? ` ${top1.foco}` : '';
-    const dicaPlantio = `O melhor caminho agora é jogar *${primeiraPlanta}* primeiro (sequência: *${top1.titulo}*).${focoLimpo}`.trim();
-
-    const escoamento = top1.escoamento?.canal_recomendado
-        ? `Pra vender na região, o caminho mais fácil perto de ${cidadeNome} é por aqui: ${top1.escoamento.canal_recomendado}`
+    const motivoBruto0 = String(r.risco_monocultura?.motivos?.[0] || 'puxa praga e doença da safra anterior').replace(/\.$/, '');
+    const motivoBruto1 = String(r.risco_monocultura?.motivos?.[1] || '')
+        .replace(/\.$/, '')
+        .replace(/\s*e\s+raiz\s+em\s+\d+%/i, '');
+    const motivo0Lower = motivoBruto0.charAt(0).toLowerCase() + motivoBruto0.slice(1);
+    const motivo1Lower = motivoBruto1 ? (motivoBruto1.charAt(0).toLowerCase() + motivoBruto1.slice(1)) : '';
+    const porQueSimples = resumirPorQueNatural(r, top1, etapa1.key);
+    const primeiroPassoLimpo = guia1?.como_tratar?.[0]
+        ? limparTrechoNatural(guia1.como_tratar[0], { removerParenteses: paraFala })
         : '';
 
-    const segundaOpcao = top2
-        ? `Se preferir outra saída que também vai bem aí: *${top2.titulo}*.`
+    if (paraFala) {
+        const culturaAnteriorLimpa = limparNomeCulturaFala(c.cultura_anterior);
+        const primeiraPlantaFala = limparNomeCulturaFala(primeiraPlanta);
+        const aberturaFala = riscoBaixo
+            ? `Em ${cidadeNome}, a umidade na raiz tá em ${n.caixa_agua_raiz_pct} por cento, com previsão de ${chuvaMm} milímetros de chuva nos próximos 14 dias. Alternar a cultura agora protege o solo e evita praga acumulada.`
+            : `Em ${cidadeNome}, a umidade na raiz tá em ${n.caixa_agua_raiz_pct} por cento, com previsão de ${chuvaMm} milímetros nos próximos 14 dias. Repetir ${culturaAnteriorLimpa} agora não vale a pena, porque ${limparTrechoNatural(motivo0Lower, { removerParenteses: true })}.`;
+        const rotacaoFala = `A melhor sugestão é ${formatarSequenciaFala(top1, primeiraPlanta)}, porque ${limparTrechoNatural(porQueSimples, { removerParenteses: true }).replace(/^[A-ZÁÉÍÓÚ]/, (ch) => ch.toLowerCase())}`;
+        const janelaFala = `Pra começar com ${primeiraPlantaFala}: ${limparTrechoNatural(top1.janela_plantio, { removerParenteses: true })}`;
+        const escoamentoFala = top1.escoamento?.canal_recomendado
+            ? `Na venda perto daí, procure ${top1.escoamento.canal_recomendado}.`
+            : '';
+        const conviteFala = `Se quiser saber o custo pra sua área ou o passo a passo completo, é só mandar outro áudio.`;
+        return [aberturaFala, rotacaoFala, janelaFala, escoamentoFala, conviteFala].filter(Boolean).join(' ');
+    }
+
+    const nivelRiscoCurto = String(r.risco_monocultura?.nivel_risco || 'risco alto').toLowerCase();
+    const abertura = riscoBaixo
+        ? `Em *${cidadeNome}*, a raiz está em *${n.caixa_agua_raiz_pct}%* de umidade com *${chuvaMm} mm* previstos nos próximos 14 dias. Alternar agora ajuda a proteger a terra e segurar água.`
+        : `Em *${cidadeNome}*, a raiz está em *${n.caixa_agua_raiz_pct}%* de umidade com *${chuvaMm} mm* de chuva previstos nos próximos 14 dias. Repetir *${c.cultura_anterior}* agora *não vale a pena* (${nivelRiscoCurto}): ${motivo0Lower}${motivo1Lower ? `; ${motivo1Lower}` : ''}.`;
+
+    const blocoSugestao = `• *Sugestão e por quê:* entre com *${primeiraPlanta}* primeiro (*${top1.titulo}*). Essa escolha ${porQueSimples.charAt(0).toLowerCase() + porQueSimples.slice(1)}`;
+    const blocoGuiaInicio = `• *Quando e como começar:* ${top1.janela_plantio}${primeiroPassoLimpo ? ` Na largada: ${primeiroPassoLimpo.charAt(0).toLowerCase() + primeiroPassoLimpo.slice(1)}` : ''}`;
+    const blocoEscoamento = top1.escoamento?.canal_recomendado
+        ? `• *Onde vender perto:* ${top1.escoamento.canal_recomendado}`
         : '';
 
     const corpoPrincipal = [
         abertura,
-        dicaPlantio,
-        escoamento,
-        segundaOpcao
+        [blocoSugestao, blocoGuiaInicio, blocoEscoamento].filter(Boolean).join('\n\n')
     ].filter(Boolean).join('\n\n');
 
     return `${corpoPrincipal}${SEPARADOR_MENSAGEM_AGREGADA}${CONVITE_FORMA_PROFISSIONAL}`;
@@ -1014,15 +1111,7 @@ function resolverEtapaInicialPlano(plano) {
     };
 }
 
-/**
- * Gera a resposta prática de acompanhamento quando o produtor responde à pergunta agregada
- * perguntando sobre custos, cálculo de área, como cuidar/tratar, escoamento ou janela + contato contínuo.
- */
-export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey = null, opcoes = {}) {
-    if (!r?.ok || !r.ranking?.length) {
-        return 'Me fala tua cidade e qual planta você quer ver que eu já calculo o custo e os cuidados pra você!';
-    }
-
+function resolverDadosDetalheRotacao(r, culturaAlvoKey = null) {
     const top1 = r.ranking[0];
     const top2 = r.ranking[1];
     const c = r.contexto;
@@ -1037,7 +1126,118 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
     const guiaPrincipal = GUIA_PRATICO_CULTURAS[etapaAlvo.key] || GUIA_PRATICO_CULTURAS.braquiaria;
     const guiaAlt = etapaAlt ? GUIA_PRATICO_CULTURAS[etapaAlt.key] : null;
 
+    const planoComCultura = r.ranking.find((item) =>
+        item.etapas_detalhadas?.some((e) => normalizarCulturaKey(e.cultura) === etapaAlvo.key)
+    ) || top1;
+    const canal = CANAIS_ESCOAMENTO_GOIAS[c.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
+    let ondeVender = canal.canais_por_cultura?.[etapaAlvo.key];
+    if (!ondeVender) {
+        if (etapaAlvo.key === 'braquiaria') {
+            ondeVender = `A braquiária costuma virar economia dentro da própria roça (palhada pra segurar umidade ou pasto pro gado na seca), mas semente e feno têm saída com pecuaristas e lojas agro na região (${canal.compradores_principais}).`;
+        } else if (etapaAlvo.key === 'crotalaria') {
+            ondeVender = `A crotalária trabalha primeiro como adubo verde dentro da tua terra pra cortar gasto com ureia/defensivo, ou com venda de sementes pra cerealistas e revendas da região.`;
+        } else {
+            ondeVender = planoComCultura?.escoamento?.canal_recomendado || canal.compradores_principais;
+        }
+    }
+    const distKm = planoComCultura?.escoamento?.distancia_media_km || canal.distancia_media_entrega_km;
+
+    return {
+        top1, top2, c, n, cidadeNome,
+        etapaAlvo, etapaAlt, guiaPrincipal, guiaAlt,
+        canal, ondeVender, distKm
+    };
+}
+
+/**
+ * Monta um dossiê enxuto e travado com fatos reais para a IA redigir respostas únicas e naturais.
+ */
+export function montarContextoDetalheRotacao(r, modo = 'custo', culturaAlvoKey = null) {
+    if (!r?.ok || !r.ranking?.length) return '';
+    const {
+        top1, n, cidadeNome,
+        etapaAlvo, etapaAlt, guiaPrincipal, guiaAlt,
+        canal, ondeVender, distKm
+    } = resolverDadosDetalheRotacao(r, culturaAlvoKey);
+
     if (modo === 'custo') {
+        const linhas = [
+            `Cidade: ${cidadeNome}`,
+            `Cultura principal: ${etapaAlvo.nome}`,
+            `Investimento por hectare: ${guiaPrincipal.custo_ha}`,
+            `Retorno prático esperado: ${guiaPrincipal.retorno_bolso}`
+        ];
+        if (etapaAlt && etapaAlt.key !== etapaAlvo.key && guiaAlt) {
+            linhas.push(`Alternativa comercial (${etapaAlt.nome}): ${guiaAlt.custo_ha}. ${guiaAlt.retorno_bolso}`);
+        }
+        linhas.push('Se o produtor quiser conta exata fechada em reais, convide-o naturalmente a informar quantos hectares ou alqueires tem.');
+        return linhas.join('\n');
+    }
+
+    if (modo === 'escoamento') {
+        return [
+            `Cidade: ${cidadeNome}`,
+            `Cultura para venda/uso: ${etapaAlvo.nome}`,
+            `Distância média de entrega: cerca de ${distKm} quilômetros`,
+            `Compradores e canais locais: ${ondeVender}`,
+            `Corredor logístico: ${canal.corredor_rodoviario}`
+        ].join('\n');
+    }
+
+    if (modo === 'manejo') {
+        return [
+            `Cidade: ${cidadeNome}`,
+            `Cultura recomendada no manejo: ${etapaAlvo.nome}`,
+            `Quando começar (janela pela NASA/clima): ${top1.janela_plantio}`,
+            `Por que vale a pena esse caminho: ${guiaPrincipal.retorno_bolso}`,
+            `Passos técnicos de plantio e condução (Cerrado/Embrapa):`,
+            ...guiaPrincipal.como_tratar.map((p, idx) => `- Passo ${idx + 1}: ${p}`)
+        ].join('\n');
+    }
+
+    if (modo === 'janela_contato') {
+        return [
+            `Cidade: ${cidadeNome}`,
+            `Umidade atual na raiz (NASA): ${n.caixa_agua_raiz_pct}%`,
+            `Chuva prevista nos próximos 14 dias: ${Math.round(Number(n.chuva_prevista_14d_mm || 0))} mm`,
+            `Melhor janela recomendada: ${top1.janela_plantio}`,
+            `Ações JÁ EXECUTADAS no sistema neste momento: aviso matinal diário das 6h ativado e lembrete marcado para daqui 5 dias para reavaliar a umidade antes do plantio.`
+        ].join('\n');
+    }
+
+    return '';
+}
+
+/**
+ * Gera a resposta prática de acompanhamento quando o produtor responde à pergunta agregada
+ * perguntando sobre custos, cálculo de área, como cuidar/tratar, escoamento ou janela + contato contínuo.
+ */
+export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey = null, opcoes = {}) {
+    if (!r?.ok || !r.ranking?.length) {
+        return 'Me fala tua cidade e qual planta você quer ver que eu já calculo o custo e os cuidados pra você!';
+    }
+
+    const {
+        top1, n, cidadeNome,
+        etapaAlvo, etapaAlt, guiaPrincipal, guiaAlt,
+        canal, ondeVender, distKm
+    } = resolverDadosDetalheRotacao(r, culturaAlvoKey);
+
+    const ehFala = Boolean(opcoes?.paraFala);
+    const nomeAlvoFala = limparNomeCulturaFala(etapaAlvo.nome);
+    const nomeAltFala = etapaAlt ? limparNomeCulturaFala(etapaAlt.nome) : '';
+
+    if (modo === 'custo') {
+        if (ehFala) {
+            const altTexto = (etapaAlt && etapaAlt.key !== etapaAlvo.key && guiaAlt)
+                ? `Se preferir ir direto em ${nomeAltFala}, fica por volta de ${guiaAlt.custo_ha}. ${guiaAlt.retorno_bolso}`
+                : '';
+            return [
+                `Olha, falando de investimento em ${cidadeNome}, plantar ${nomeAlvoFala} sai na faixa de ${guiaPrincipal.custo_ha}. ${guiaPrincipal.retorno_bolso}`,
+                altTexto,
+                `Se quiser que eu faça a conta fechada pro tamanho da tua roça, me manda um áudio falando quantos hectares ou alqueires você vai mexer.`
+            ].filter(Boolean).join(' ');
+        }
         const linhas = [
             `Falando de dinheiro pra tua área aí em *${cidadeNome}*:`,
             `• *${etapaAlvo.nome}:* sai na faixa de *${guiaPrincipal.custo_ha}*. ${guiaPrincipal.retorno_bolso}`,
@@ -1061,6 +1261,9 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
         const areaLabel = ehAlqueire
             ? `${fmtNum(qtd)} ${qtd === 1 ? 'alqueire goiano' : 'alqueires goianos'} (cerca de ${fmtNum(hectares)} hectares)`
             : `${fmtNum(hectares)} ${hectares === 1 ? 'hectare' : 'hectares'}`;
+        if (ehFala) {
+            return `Fazendo a conta fechada pra ${areaLabel} de ${nomeAlvoFala} em ${cidadeNome}, o investimento estimado fica entre ${totalMin.toLocaleString('pt-BR')} e ${totalMax.toLocaleString('pt-BR')} reais, cerca de ${minHa.toLocaleString('pt-BR')} a ${maxHa.toLocaleString('pt-BR')} reais por hectare. ${guiaPrincipal.retorno_bolso} Se quiser o passo a passo de como plantar, é só me mandar outro áudio.`;
+        }
         return [
             `Fazendo a conta fechada pra *${areaLabel}* de *${etapaAlvo.nome}* aí em *${cidadeNome}*:`,
             `• Investimento estimado: entre *${fmtReais(totalMin)}* e *${fmtReais(totalMax)}* (${fmtReais(minHa)} a ${fmtReais(maxHa)}/ha). ${guiaPrincipal.retorno_bolso}`,
@@ -1069,21 +1272,9 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
     }
 
     if (modo === 'escoamento') {
-        const planoComCultura = r.ranking.find((item) =>
-            item.etapas_detalhadas?.some((e) => normalizarCulturaKey(e.cultura) === etapaAlvo.key)
-        ) || top1;
-        const canal = CANAIS_ESCOAMENTO_GOIAS[c.municipio_key] || CANAIS_ESCOAMENTO_GOIAS.rio_verde;
-        let ondeVender = canal.canais_por_cultura?.[etapaAlvo.key];
-        if (!ondeVender) {
-            if (etapaAlvo.key === 'braquiaria') {
-                ondeVender = `A braquiária costuma virar economia dentro da própria roça (palhada pra segurar umidade ou pasto pro gado na seca), mas semente e feno têm saída com pecuaristas e lojas agro na região (${canal.compradores_principais}).`;
-            } else if (etapaAlvo.key === 'crotalaria') {
-                ondeVender = `A crotalária trabalha primeiro como adubo verde dentro da tua terra pra cortar gasto com ureia/defensivo, ou com venda de sementes pra cerealistas e revendas da região.`;
-            } else {
-                ondeVender = planoComCultura?.escoamento?.canal_recomendado || canal.compradores_principais;
-            }
+        if (ehFala) {
+            return `Pra vender ${nomeAlvoFala} perto de ${cidadeNome}, numa distância média de ${distKm} quilômetros, você pode procurar ${ondeVender}, usando o corredor da ${canal.corredor_rodoviario}. Se quiser saber quanto custa por hectare ou como cuidar, me manda outro áudio.`;
         }
-        const distKm = planoComCultura?.escoamento?.distancia_media_km || canal.distancia_media_entrega_km;
         return [
             `Pra vender *${etapaAlvo.nome}* aí perto de *${cidadeNome}* (média de ~${distKm} km):`,
             `• *Onde entregar:* ${ondeVender}`,
@@ -1093,6 +1284,13 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
     }
 
     if (modo === 'manejo') {
+        if (ehFala) {
+            const ordinais = ['Primeiro', 'Segundo', 'Terceiro', 'Quarto'];
+            const passosFalados = guiaPrincipal.como_tratar
+                .map((p, idx) => `${ordinais[idx] || `Passo ${idx + 1}`}: ${p}`)
+                .join(' ');
+            return `Bora direto ao ponto de como cuidar de ${nomeAlvoFala} em ${cidadeNome}. ${passosFalados} Se quiser calcular o custo pra tua área ou saber o melhor dia pela chuva, é só me mandar outro áudio.`;
+        }
         const passos = guiaPrincipal.como_tratar.map((p, idx) => `${idx + 1}. ${p}`).join('\n');
         return [
             `Bora direto ao ponto de *como cuidar de ${etapaAlvo.nome}* sem complicação aí em *${cidadeNome}*:`,
@@ -1102,13 +1300,16 @@ export function formatarDetalheRotacaoWhatsApp(r, modo = 'custo', culturaAlvoKey
     }
 
     if (modo === 'janela_contato') {
+        if (ehFala) {
+            return `Olhando a terra em ${cidadeNome}, com ${n.caixa_agua_raiz_pct} por cento de umidade na raiz e previsão de ${Math.round(Number(n.chuva_prevista_14d_mm || 0))} milímetros nos próximos 14 dias: ${top1.janela_plantio}. Combinado, vou ficar em contato contigo! Já ativei seu aviso do tempo todo dia às 6 horas da manhã e marquei um lembrete pra daqui 5 dias pra gente conferir a umidade antes do plantio.`;
+        }
         return [
             `Olhando a terra em *${cidadeNome}* (com *${n.caixa_agua_raiz_pct}%* de umidade na raiz e previsão de *${Math.round(Number(n.chuva_prevista_14d_mm || 0))} mm* nos próximos 14 dias): *${top1.janela_plantio}*`,
-            `🤝 *Combinado: vou ficar em contato contigo por aqui!* Já ativei o teu aviso do tempo todo dia às 6h da manhã e deixei um lembrete marcado pra daqui 5 dias pra gente conferir a umidade da terra antes de você botar a semente no chão.`
+            `*Combinado: vou ficar em contato contigo por aqui!* Já ativei o teu aviso do tempo todo dia às 6h da manhã e deixei um lembrete marcado pra daqui 5 dias pra gente conferir a umidade da terra antes de você botar a semente no chão.`
         ].join('\n\n');
     }
 
-    return formatarRotacaoNaturalWhatsApp(r);
+    return formatarRotacaoNaturalWhatsApp(r, { paraFala: ehFala });
 }
 
 /**

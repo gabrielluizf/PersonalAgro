@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, formatarDetalheRotacaoWhatsApp, listarMunicipiosGoias, SEPARADOR_MENSAGEM_AGREGADA } from '../src/services/rotation.js';
+import { avaliarRotacaoNasa, formatarRotacaoWhatsApp, formatarRotacaoNaturalWhatsApp, formatarDetalheRotacaoWhatsApp, montarContextoDetalheRotacao, montarContextoRotacaoParaIA, listarMunicipiosGoias, SEPARADOR_MENSAGEM_AGREGADA } from '../src/services/rotation.js';
 import {
     detectarEstiloUsuario,
     construirBlocoAdaptacaoFala,
@@ -12,6 +12,7 @@ import {
     generateAudioResponse,
     buildCropMessages,
     interpretarMensagemRotacao,
+    normalizarOralidadeRural,
     detectarIntencaoNatural,
     PERGUNTA_ROTACAO_RE,
     extrairContextoRotacaoPergunta,
@@ -246,7 +247,7 @@ async function runTests() {
     assert.equal(estiloRoca.registro, 'coloquial_roca');
     assert.equal(estiloRoca.isAudio, true);
     const blocoRocaAudio = construirBlocoAdaptacaoFala(estiloRoca);
-    assert.match(blocoRocaAudio, /MODO DA ROÇA/i);
+    assert.match(blocoRocaAudio, /MODO PRÓXIMO \/ DO CAMPO/i);
     assert.match(blocoRocaAudio, /SAÍDA EM ÁUDIO/i);
 
     const promptFormal = buildCropMessages('GERAL', [{ role: 'user', content: 'Solicito análise de viabilidade e evapotranspiração por hectare.' }], 'low_ticket', 'soja', 'indefinido', false, {});
@@ -400,6 +401,7 @@ async function runTests() {
     assert.match(promptNaoTravaVariedade[0].content, /- Cidade: Rio Verde/);
     assert.match(promptNaoTravaVariedade[0].content, /DADOS REAIS JÁ PUXADOS DO SATÉLITE NASA/);
     assert.match(promptNaoTravaVariedade[0].content, /PROIBIDO perguntar ao produtor "qual a sua previsão de chuva\?"/);
+    assert.doesNotMatch(promptNaoTravaVariedade[0].content, /DADOS DAS FASES DA LUA/);
 
     const histTurno2 = [
         { role: 'user', content: 'Colhi soja em rio verde, compensa eu plantar denovo?' },
@@ -460,6 +462,33 @@ async function runTests() {
     const naturalSemMarcador = 'Em Rio Verde não compensa repetir soja agora (47% de umidade e 105 mm). Melhor ir de Braquiária. Quer saber o custo ou algo do tipo?';
     const saidaDivididaEm2Baloes = resolverSaidaRotacao(naturalSemMarcador, execNatural.texto, true, { registro: 'neutro_direto' });
     assert.equal(splitMessage(saidaDivididaEm2Baloes).length, 2, 'Deve forçar separação em 2 balões mesmo se o LLM escrever convite inline');
+
+    // Remove pergunta duplicada variada gerada pelo LLM no fim do 1º balão e bloqueia encheção com fase da lua na rotação
+    const comPerguntaDuplicada = 'Em Rio Verde, repetir soja puxa pragas (47% de umidade e 105 mm em 14d). Melhor ir de Gergelim → Braquiária → Feijão e vender nas cerealistas da BR-060.\n\nQuer saber mais sobre o custo do gergelim, como plantar ou ver os detalhes técnicos?';
+    const saidaSemDuplicar = resolverSaidaRotacao(comPerguntaDuplicada, execNatural.texto, true, { registro: 'neutro_direto' });
+    const baloesSemDuplicar = splitMessage(saidaSemDuplicar);
+    assert.equal(baloesSemDuplicar.length, 2);
+    assert.doesNotMatch(baloesSemDuplicar[0], /Quer saber mais sobre o custo/i);
+
+    const comLuaProlixa = 'Em Rio Verde a umidade tá em 47% e 105 mm em 14d. A lua tá Crescente, ótima pra pegar força!';
+    const saidaSemLua = resolverSaidaRotacao(comLuaProlixa, execNatural.texto, true, { registro: 'neutro_direto' }, '', false);
+    assert.doesNotMatch(splitMessage(saidaSemLua)[0], /\blua\s+t[aá]\s+crescente/i);
+
+    const textoCorrido = 'Não compensa repetir soja em Rio Verde (47% de umidade e 105 mm nos próximos 14d). Melhor rotação: planta *Braquiária (Palhada)* primeiro. Pra vender perto, cooperativas locais e BR-060.';
+    const saidaEspacada = resolverSaidaRotacao(textoCorrido, execNatural.texto, true, { registro: 'neutro_direto' });
+    const baloesEspacados = splitMessage(saidaEspacada);
+    assert.ok(baloesEspacados[0].includes('\n\nMelhor rotação:'), 'Deve inserir espaço em branco antes do bloco de rotação');
+    assert.ok(baloesEspacados[0].includes('\n\nPra vender perto'), 'Deve inserir espaço em branco antes do bloco de escoamento');
+
+    const histComMsgAntigaSoja = [
+        { role: 'user', content: 'eu planto metade soja esse ano' },
+        { role: 'assistant', content: 'Qual seria a segunda cultura?' },
+        { role: 'user', content: 'Colhi soja em Rio Verde, compensa plantar de novo?' },
+        { role: 'assistant', content: baloesEspacados.join('\n\n') }
+    ];
+    const reqCusto5Ha = interpretarMensagemRotacao('E qual o custo disso para 5 hectares?', 'Rio Verde', 'soja', histComMsgAntigaSoja);
+    assert.equal(reqCusto5Ha?.modo, 'calculo_area');
+    assert.equal(reqCusto5Ha?.culturaAlvo, 'braquiaria', 'Deve calcular a cultura recomendada (Braquiária), não a soja antiga');
 
     // Mensagem agregada: custo, como cuidar do plantio diferente, melhor janela + contato contínuo e forma profissional
     const histConviteProf = [
@@ -593,6 +622,65 @@ async function runTests() {
     assert.equal(foraEscopoGuitarrista.bloqueado, true);
     assert.equal(foraEscopoGuitarrista.motivo, 'fora_de_escopo');
     assert.equal(await orchestratorAgent('Não fiz cobertura, quero saber qual é a ideal?', 'milho'), 'MILHO');
+
+    // Hibridização controlada: fatos travados para IA redigir resposta única sem travar na variedade
+    const ctxManejoDinamico = montarContextoDetalheRotacao(resUruana, 'manejo', 'gergelim');
+    assert.match(ctxManejoDinamico, /Gergelim/);
+    assert.match(ctxManejoDinamico, /Passo 1:/);
+    const ctxEscoamentoDinamico = montarContextoDetalheRotacao(resUruana, 'escoamento', 'gergelim');
+    assert.match(ctxEscoamentoDinamico, /Compradores e canais locais:/);
+    const ctxJanelaDinamica = montarContextoDetalheRotacao(resUruana, 'janela_contato', 'gergelim');
+    assert.match(ctxJanelaDinamica, /aviso matinal diário das 6h ativado/);
+    const msgsDetalhe = buildCropMessages('GERAL', [{ role: 'user', content: 'como que cuida do gergelim?' }], 'free', 'milho', 'indefinido', false, {
+        city: 'Uruana',
+        rotacaoDetalheTexto: ctxManejoDinamico,
+        rotacaoDetalheModo: 'manejo'
+    });
+    assert.match(msgsDetalhe[0].content, /TRAVADO CONTRA ALUCINAÇÃO/);
+    assert.match(msgsDetalhe[0].content, /NÃO peça variedade/);
+    assert.doesNotMatch(msgsDetalhe[0].content, /ESPECIFICAÇÃO DA VARIEDADE/);
+
+    // Compreensão de fala/escrita rural fonética e bloqueio de caricatura/deboche
+    const normOral = normalizarOralidadeRural('kero pranta mio e fejao pq as foia ta amarelanu com cigarinha');
+    assert.match(normOral, /quero planta milho e fejao porque as folha ta amarelando com cigarrinha/);
+    assert.equal(await orchestratorAgent('meus mio ta secanu as foia td', 'indefinido'), 'MILHO');
+    assert.equal(await orchestratorAgent('plantei mi, oq posso plantar agr', 'SOJA'), 'MILHO');
+    assert.equal(conversaPedeRotacao([{ role: 'user', content: 'plantei mi, oq posso plantar agr' }]), true);
+    assert.equal(extrairContextoRotacaoPergunta('plantei mi, oq posso plantar agr', 'Rio Verde', 'SOJA').culturaAnterior, 'milho');
+    const msgsJaPlantado = buildCropMessages('MILHO', [{ role: 'user', content: 'mas moço, eu ja plantei, eles que tão meio ruim' }], 'free', 'milho', 'indefinido', false, {});
+    assert.match(msgsJaPlantado[0].content, /LAVOURA JÁ PLANTADA/);
+    assert.doesNotMatch(msgsJaPlantado[0].content, /VOCÊ DEVE PERGUNTAR qual tipo\/variedade/);
+    assert.ok(classificarErro(429, 'You exceeded your current quota, check your billing plan').esperaMs < 60 * 1000, 'HTTP 429 nunca pode aplicar ban de 60 minutos');
+    const blocoColoquial = construirBlocoAdaptacaoFala({ registro: 'coloquial_roca', isAudio: false });
+    assert.match(blocoColoquial, /PROIBIDO imitar sotaque/);
+    assert.doesNotMatch(msgsDetalhe[0].content, /caipiroide/i);
+
+    // Qualidade, otimização e visual limpo sem emojis nem quebra no marcador "•"
+    assert.match(baloes[0], /não vale a pena/i);
+    assert.match(baloes[0], /Sugestão e por quê/i);
+    assert.match(baloes[0], /Quando e como começar/i);
+    assert.doesNotMatch(baloes[0], /[🌱📅💰⚠️👉🤝]/);
+    assert.doesNotMatch(baloes[0], /•\s*\n/);
+    const ctxIaRico = montarContextoRotacaoParaIA(resUruana);
+    assert.match(ctxIaRico, /Riscos principais:/);
+    assert.match(ctxIaRico, /Por que essa rotação funciona:/);
+    assert.match(ctxIaRico, /Quando começar \(janela\):/);
+    assert.match(ctxIaRico, /Como dar a largada/);
+    const respostaLlmDetalhada = [
+        'Em *Rio Verde*, a raiz está em *47%* de umidade e há *105 mm* previstos nos próximos 14 dias. Repetir *Milho* agora *não vale a pena*: mantém raízes na mesma profundidade, puxa cigarrinha e lagarta do cartucho e perde umidade útil.',
+        '• *Sugestão e por quê:* entre com *Crotalária* primeiro (*Crotalária → Milho → Soja*). Quebra o ciclo de pragas do milho, reduz nematoide e puxa nitrogênio natural pra terra gastar menos adubo depois.',
+        '• *Quando e como começar:* aproveite a janela favorável dos próximos 14 dias sobre palhada. Faça semeadura rasa garantindo contato firme da semente com a terra úmida para nascer parelho.',
+        '• *Onde vender perto:* cooperativas locais (COMIGO) e revendas da região na BR-060.'
+    ].join('\n\n');
+    const saidaDetalhadaPreservada = resolverSaidaRotacao(respostaLlmDetalhada, execNatural.texto, true, { registro: 'coloquial_roca', isAudio: false });
+    assert.match(saidaDetalhadaPreservada, /Quando e como começar/i);
+    assert.match(saidaDetalhadaPreservada, /Crotalária/);
+    assert.doesNotMatch(saidaDetalhadaPreservada, /•\s*\n/);
+    assert.ok(msgsJaPlantado[0].content.includes('Guia básico de quando e como começar'), 'Prompt geral deve instruir guia básico e riscos');
+    assert.equal(detectarEstiloUsuario('Fala doido, plantei milho, oq posso plantar aq agora na minha terra de rio verde?').registro, 'coloquial_roca');
+    const msgsRotEnxuto = buildCropMessages('MILHO', [{ role: 'user', content: 'Fala doido, plantei milho, oq posso plantar aq agora na minha terra de rio verde?' }], 'free', 'milho', 'indefinido', false, { city: 'Rio Verde', rotacaoNasaTexto: ctxIaRico });
+    assert.ok(msgsRotEnxuto[0].content.length < msgsJaPlantado[0].content.length, 'Prompt de rotação não deve carregar KB pesada de manejo da cultura');
+    assert.doesNotMatch(msgsRotEnxuto[0].content, /DADOS DA EMBRAPA E CONHECIMENTO LOCAL/);
 
     // Áudio de resposta em Ogg Opus (PTT compatível com Android) + corte limpo antes do balão agregado
     const audioPath = await generateAudioResponse(`Em Rio Verde compensa descansar a terra com braquiária.${SEPARADOR_MENSAGEM_AGREGADA}Quer saber o custo?`);
